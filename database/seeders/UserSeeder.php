@@ -18,7 +18,7 @@ class UserSeeder extends Seeder
         $now = Carbon::now();
 
         $admin = User::create([
-            'name' => 'administrator',
+            'name' => 'Administrator',
             'username' => 'admin',
             'email' => 'perdana.alam@gmail.com',
             'password' => bcrypt('Jangandibuka'),
@@ -30,9 +30,9 @@ class UserSeeder extends Seeder
         $admin->assignRole('super admin');
         
         $operator = User::create([
-            'name' => 'Operator PBJAP',
-            'username' => 'op_pbjap',
-            'email' => 'op_pbjap@gmail.com',
+            'name' => 'Operator',
+            'username' => 'operator',
+            'email' => 'operator@gmail.com',
             'password' => bcrypt('123'),
             'email_verified_at' => now(),
             'remember_token' => Str::random(10),
@@ -42,15 +42,15 @@ class UserSeeder extends Seeder
         $operator->assignRole('operator');
         
         $user = User::create([
-            'name' => 'PBJAP',
-            'username' => 'pbjap',
-            'email' => 'pbjap@gmail.com',
+            'name' => 'User',
+            'username' => 'user',
+            'email' => 'user@gmail.com',
             'password' => bcrypt('123'),
             'email_verified_at' => now(),
             'remember_token' => Str::random(10),
             'created_at' => $now,
             'updated_at' => $now
         ]);
-        $user->assignRole('operator');
+        $user->assignRole('user');
     }
 }

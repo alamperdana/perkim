@@ -18,6 +18,14 @@ class PetaTest extends TestCase
         $response->assertInertia(fn ($page) => $page->component('peta/index'));
     }
 
+    public function test_dashboard_menampilkan_peta_tanpa_login(): void
+    {
+        $response = $this->get('/dashboard');
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page->component('peta/index'));
+    }
+
     public function test_peta_data_returns_features_grouped_by_level(): void
     {
         PetaWilayah::create([

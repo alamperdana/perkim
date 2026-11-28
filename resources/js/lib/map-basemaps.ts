@@ -1,9 +1,6 @@
-export type BasemapId = 'osm' | 'esri' | 'dpupr';
+import L from 'leaflet';
 
-export interface BasemapOverlay {
-    url: string;
-    attribution: string;
-}
+export type BasemapId = 'osm' | 'dpupr' | 'google-satelit' | 'google-peta';
 
 export interface BasemapConfig {
     id: BasemapId;
@@ -12,7 +9,6 @@ export interface BasemapConfig {
     attribution: string;
     maxZoom: number;
     enabled: boolean;
-    overlay?: BasemapOverlay;
 }
 
 export const BASEMAPS: Record<BasemapId, BasemapConfig> = {
@@ -24,18 +20,6 @@ export const BASEMAPS: Record<BasemapId, BasemapConfig> = {
         maxZoom: 19,
         enabled: true,
     },
-    esri: {
-        id: 'esri',
-        label: 'Satelit (Esri)',
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        attribution: 'Tiles &copy; Esri',
-        maxZoom: 19,
-        enabled: true,
-        overlay: {
-            url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-            attribution: '',
-        },
-    },
     dpupr: {
         id: 'dpupr',
         label: 'GIS DPUPR',
@@ -44,6 +28,29 @@ export const BASEMAPS: Record<BasemapId, BasemapConfig> = {
         maxZoom: 19,
         enabled: false,
     },
+    'google-peta': {
+        id: 'google-peta',
+        label: 'Google Peta',
+        url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+        attribution: 'Map data &copy; Google',
+        maxZoom: 21,
+        enabled: true,
+    },
+    'google-satelit': {
+        id: 'google-satelit',
+        label: 'Google Satelit',
+        url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+        attribution: 'Map data &copy; Google',
+        maxZoom: 21,
+        enabled: true,
+    },
 };
 
 export const DEFAULT_BASEMAP: BasemapId = 'osm';
+
+export function buatLayerBasemap(config: BasemapConfig): L.TileLayer {
+    return L.tileLayer(config.url, {
+        maxZoom: config.maxZoom,
+        attribution: config.attribution,
+    });
+}

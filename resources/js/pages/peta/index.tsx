@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { PageProps } from '@/types';
-import { Building } from 'lucide-react';
+import { Building, Maximize, Minimize, Minus, Plus } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import {
     SidebarInset,
     SidebarProvider,
@@ -23,7 +15,11 @@ import {
     SidebarFooter,
     SidebarRail,
 } from '@/components/ui/sidebar';
-import { BASEMAPS, BasemapId, DEFAULT_BASEMAP } from '@/lib/map-basemaps';
+import { BASEMAPS, BasemapId, DEFAULT_BASEMAP, buatLayerBasemap } from '@/lib/map-basemaps';
+import { ThemeProvider } from '@/context/theme-provider';
+import { AppSidebar } from '@/components/layout/app-sidebar';
+import { Header } from '@/components/layout/header';
+import { FilterPeta } from '@/components/peta/filter-peta';
 
 type Level = 'kabkota' | 'kecamatan' | 'kelurahan';
 
@@ -61,19 +57,33 @@ function kelompokkan(fitur: PetaFeature[]): DataPeta {
 }
 
 export default function PetaIndex() {
-    const { appName, logoUrl } = usePage<PageProps>().props;
+    const { appName, logoUrl, auth } = usePage<PageProps>().props;
+    const sudahLogin = Boolean(auth?.user);
     const mapRef = useRef<HTMLDivElement>(null);
     const mapInstanceRef = useRef<L.Map | null>(null);
     const tileLayerRef = useRef<L.TileLayer | null>(null);
-    const overlayLayerRef = useRef<L.TileLayer | null>(null);
     const layerRef = useRef<L.LayerGroup | null>(null);
+    // Wrapper ini berisi peta dan panel filter, sehingga keduanya ikut masuk layar penuh.
+    const kontainerRef = useRef<HTMLDivElement>(null);
+    const [layarPenuh, setLayarPenuh] = useState(false);
 
     const [data, setData] = useState<DataPeta>(KOSONG);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
+    // Kedua panel default-nya minimize saat pertama kali dibuka.
+    const [filterTerbuka, setFilterTerbuka] = useState(false);
+    const [layerTerbuka, setLayerTerbuka] = useState(false);
+    const [kabkota, setKabkota] = useState<string>('');
     const [kecamatan, setKecamatan] = useState<string>('');
     const [kelurahan, setKelurahan] = useState<string>('');
+
+    // Data hanya berisi Kota Jambi, jadi kab/kota pertama langsung dipilih.
+    useEffect(() => {
+        if (!kabkota && data.kabkota.length > 0) {
+            setKabkota(data.kabkota[0].properties.NAMOBJ);
+        }
+    }, [data, kabkota]);
 
     const muatData = () => {
         setLoading(true);
@@ -93,36 +103,47 @@ export default function PetaIndex() {
     }, []);
 
     useEffect(() => {
+        const sinkron = () => {
+            const aktif = document.fullscreenElement === kontainerRef.current;
+            setLayarPenuh(aktif);
+            // Ukuran kontainer berubah saat masuk atau keluar layar penuh.
+            mapInstanceRef.current?.invalidateSize();
+        };
+        document.addEventListener('fullscreenchange', sinkron);
+        return () => document.removeEventListener('fullscreenchange', sinkron);
+    }, []);
+
+    const togglePetaLayarPenuh = () => {
+        const kontainer = kontainerRef.current;
+        if (!kontainer) return;
+        if (document.fullscreenElement) {
+            void document.exitFullscreen();
+        } else {
+            void kontainer.requestFullscreen();
+        }
+    };
+
+    useEffect(() => {
         if (!mapRef.current) return;
-        // Kontrol zoom dipindah ke kanan bawah agar tidak tertutup header di kiri atas.
-        const map = L.map(mapRef.current, { zoomControl: false });
-        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        // Kontrol zoom dibuat sendiri di kanan bawah. View awal wajib ada sebelum peta dipakai.
+        const map = L.map(mapRef.current, { zoomControl: false, center: [-1.6, 103.6], zoom: 10 });
         mapInstanceRef.current = map;
         return () => {
             map.remove();
             mapInstanceRef.current = null;
         };
-    }, []);
+    }, [sudahLogin]);
 
     useEffect(() => {
         const map = mapInstanceRef.current;
         if (!map) return;
         const config = BASEMAPS[basemap];
         tileLayerRef.current?.remove();
-        overlayLayerRef.current?.remove();
-        tileLayerRef.current = L.tileLayer(config.url, {
-            maxZoom: config.maxZoom,
-            attribution: config.attribution,
-        }).addTo(map);
-        // Lapisan label di atas satelit agar nama jalan dan tempat tetap terbaca.
-        if (config.overlay) {
-            overlayLayerRef.current = L.tileLayer(config.overlay.url, {
-                maxZoom: config.maxZoom,
-                attribution: config.overlay.attribution,
-                pane: 'overlayPane',
-            }).addTo(map);
-        }
-    }, [basemap]);
+        tileLayerRef.current?.remove();
+        // Batas zoom peta mengikuti basemap aktif, agar OSM tidak kosong saat zoom di atas 19.
+        map.setMaxZoom(config.maxZoom);
+        tileLayerRef.current = buatLayerBasemap(config).addTo(map);
+    }, [basemap, sudahLogin]);
 
     useEffect(() => {
         const map = mapInstanceRef.current;
@@ -135,14 +156,14 @@ export default function PetaIndex() {
         const animasi = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         // Hanya satu tingkat wilayah yang tampil, agar poligon tidak tumpang tindih.
-        // Kelurahan terpilih > kecamatan terpilih > seluruh kota.
+        // Kelurahan terpilih > kecamatan terpilih > kab/kota terpilih.
         const fiturAktif: PetaFeature | undefined = kelurahan
             ? data.kelurahan.find(
                   (f) => f.properties.WADMKC === kecamatan && f.properties.NAMOBJ === kelurahan,
               )
             : kecamatan
               ? data.kecamatan.find((f) => f.properties.NAMOBJ === kecamatan)
-              : undefined;
+              : data.kabkota.find((f) => f.properties.NAMOBJ === kabkota);
 
         const gaya = kelurahan
             ? { color: '#0f766e', weight: 3, fillOpacity: 0.15 }
@@ -163,135 +184,145 @@ export default function PetaIndex() {
                 padding: [24, 24],
             });
         }
-    }, [data, loading, error, kecamatan, kelurahan]);
+    }, [data, loading, error, kabkota, kecamatan, kelurahan, sudahLogin]);
 
-    const daftarKecamatan = data.kecamatan.map((f) => f.properties.NAMOBJ);
+    const daftarKabkota = data.kabkota.map((f) => f.properties.NAMOBJ);
+    const daftarKecamatan = data.kecamatan
+        .filter((f) => f.properties.WADMKK === kabkota)
+        .map((f) => f.properties.NAMOBJ);
     const daftarKelurahan = kecamatan
         ? data.kelurahan
               .filter((f) => f.properties.WADMKC === kecamatan)
               .map((f) => f.properties.NAMOBJ)
         : [];
-    const basemapAktif = Object.values(BASEMAPS).filter((b) => b.enabled);
+    const filterPeta = (
+        <FilterPeta
+            kabkota={kabkota}
+            basemap={basemap}
+            onBasemap={setBasemap}
+            filterTerbuka={filterTerbuka}
+            onFilterTerbuka={setFilterTerbuka}
+            layerTerbuka={layerTerbuka}
+            onLayerTerbuka={setLayerTerbuka}
+            onKabkota={(v) => {
+                setKabkota(v);
+                setKecamatan('');
+                setKelurahan('');
+            }}
+            daftarKabkota={daftarKabkota}
+            kecamatan={kecamatan}
+            onKecamatan={(v) => {
+                setKecamatan(v);
+                setKelurahan('');
+            }}
+            daftarKecamatan={daftarKecamatan}
+            kelurahan={kelurahan}
+            onKelurahan={setKelurahan}
+            daftarKelurahan={daftarKelurahan}
+            portalContainer={layarPenuh ? kontainerRef.current : null}
+        />
+    );
+
+    const petaContent = (
+        <div ref={kontainerRef} className="absolute inset-0 z-0 isolate bg-background">
+            <div ref={mapRef} className="absolute inset-0" />
+            {filterPeta}
+            {/* Tumpukan kontrol kanan bawah. Jarak bawah 3rem menyisakan ruang untuk atribusi Leaflet. */}
+            <div className="absolute bottom-12 right-3 z-[1000] flex flex-col gap-2">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={togglePetaLayarPenuh}
+                    aria-label={layarPenuh ? 'Keluar layar penuh' : 'Layar penuh'}
+                    title={layarPenuh ? 'Keluar layar penuh' : 'Layar penuh'}
+                    className="bg-background shadow-md"
+                >
+                    {layarPenuh ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
+                </Button>
+                <div className="flex flex-col overflow-hidden rounded-md border bg-background shadow-md">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => mapInstanceRef.current?.zoomIn()}
+                        aria-label="Perbesar"
+                        title="Perbesar"
+                        className="rounded-none"
+                    >
+                        <Plus aria-hidden="true" />
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => mapInstanceRef.current?.zoomOut()}
+                        aria-label="Perkecil"
+                        title="Perkecil"
+                        className="rounded-none border-t"
+                    >
+                        <Minus aria-hidden="true" />
+                    </Button>
+                </div>
+            </div>
+            {loading && (
+                <p role="status" className="absolute bottom-4 left-4 z-[1000] rounded-md bg-background/95 px-3 py-2 text-sm text-muted-foreground shadow-xs">
+                    Memuat data peta...
+                </p>
+            )}
+            {!loading && error && (
+                <div role="alert" className="absolute bottom-4 left-4 z-[1000] flex flex-col items-start gap-3 rounded-md bg-background/95 p-3 shadow-xs">
+                    <p className="text-sm text-destructive">{error}</p>
+                    <Button variant="outline" onClick={muatData} className="min-h-11">
+                        Coba lagi
+                    </Button>
+                </div>
+            )}
+            {!loading && !error && data.kabkota.length === 0 && (
+                <p className="absolute bottom-4 left-4 z-[1000] rounded-md bg-background/95 px-3 py-2 text-sm text-muted-foreground shadow-xs">
+                    Data tidak ditemukan.
+                </p>
+            )}
+        </div>
+    );
+
+    if (sudahLogin) {
+        return (
+            <>
+                <Head title="Peta Wilayah" />
+                <ThemeProvider defaultTheme="light" storageKey="perkim_theme">
+                    <SidebarProvider defaultOpen={true}>
+                        <AppSidebar />
+                        <SidebarInset className="min-h-svh flex flex-col bg-muted/20">
+                            <Header fixed={true} />
+                            <div className="relative flex-1 min-h-[calc(100svh-4rem)]">{petaContent}</div>
+                        </SidebarInset>
+                    </SidebarProvider>
+                </ThemeProvider>
+            </>
+        );
+    }
+
     return (
         <>
             <Head title="Peta Wilayah" />
-            <SidebarProvider defaultOpen={true} className="h-svh min-h-0">
-                <Sidebar collapsible="offcanvas" variant="sidebar">
-                    <SidebarHeader className="border-b border-sidebar-border px-4 py-3">
-                        <div className="flex items-center gap-3">
-                            <div className={`flex aspect-square size-8 items-center justify-center rounded-lg font-bold shadow-sm ${logoUrl ? '' : 'bg-primary text-primary-foreground'}`}>
-                                {logoUrl ? <img src={logoUrl} alt="" className="size-8 rounded-lg object-contain" /> : <Building className="size-4" aria-hidden="true" />}
-                            </div>
-                            <div className="grid flex-1 text-left text-sm leading-tight">
-                                <span className="truncate font-bold tracking-tight text-foreground">{appName || 'PERKIM'}</span>
-                                <span className="truncate text-[11px] text-muted-foreground">
-                                    Peta Wilayah Kota Jambi
-                                </span>
-                            </div>
+            <div className="relative h-svh overflow-hidden">
+                <header className="absolute inset-x-0 top-0 z-[1000] flex h-14 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <div className={`flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg font-bold shadow-sm ${logoUrl ? '' : 'bg-primary text-primary-foreground'}`}>
+                            {logoUrl ? <img src={logoUrl} alt="" className="size-8 rounded-lg object-contain" /> : <Building className="size-4" aria-hidden="true" />}
                         </div>
-                    </SidebarHeader>
-
-                    <SidebarContent className="gap-4 px-4 py-4">
-                        <section aria-label="Filter peta" className="flex flex-col gap-4">
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="basemap">Layer peta</Label>
-                                <Select value={basemap} onValueChange={(v) => setBasemap(v as BasemapId)}>
-                                    <SelectTrigger id="basemap" className="h-11 w-full">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {basemapAktif.map((b) => (
-                                            <SelectItem key={b.id} value={b.id}>
-                                                {b.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="kecamatan">Kecamatan</Label>
-                                <Select
-                                    value={kecamatan}
-                                    onValueChange={(v) => {
-                                        setKecamatan(v);
-                                        setKelurahan('');
-                                    }}
-                                    disabled={daftarKecamatan.length === 0}
-                                >
-                                    <SelectTrigger id="kecamatan" className="h-11 w-full">
-                                        <SelectValue placeholder="Pilih kecamatan" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {daftarKecamatan.map((nama) => (
-                                            <SelectItem key={nama} value={nama}>
-                                                {nama}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="kelurahan">Kelurahan</Label>
-                                <Select
-                                    value={kelurahan}
-                                    onValueChange={setKelurahan}
-                                    disabled={!kecamatan || daftarKelurahan.length === 0}
-                                >
-                                    <SelectTrigger id="kelurahan" className="h-11 w-full">
-                                        <SelectValue placeholder="Pilih kecamatan dulu" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {daftarKelurahan.map((nama) => (
-                                            <SelectItem key={nama} value={nama}>
-                                                {nama}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </section>
-                    </SidebarContent>
-
-                    <SidebarFooter className="border-t border-sidebar-border p-4">
-                        <Button asChild className="min-h-11 w-full">
-                            <Link href={route('login')}>Login</Link>
-                        </Button>
-                    </SidebarFooter>
-                    <SidebarRail />
-                </Sidebar>
-
-                <SidebarInset className="relative h-svh overflow-hidden">
-                    <div ref={mapRef} className="absolute inset-0 z-0 isolate" />
-
-                    <header className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-3 py-2">
-                        <SidebarTrigger className="size-11 md:size-9" aria-label="Buka atau tutup menu" />
-                        <h1 className="truncate text-base font-semibold">Peta Wilayah Kota Jambi</h1>
-                    </header>
-
-                    {loading && (
-                        <p role="status" className="absolute bottom-4 left-4 z-10 rounded-md bg-background/95 px-3 py-2 text-sm text-muted-foreground shadow-xs">
-                            Memuat data peta...
-                        </p>
-                    )}
-
-                    {!loading && error && (
-                        <div role="alert" className="absolute bottom-4 left-4 z-10 flex flex-col items-start gap-3 rounded-md bg-background/95 p-3 shadow-xs">
-                            <p className="text-sm text-destructive">{error}</p>
-                            <Button variant="outline" onClick={muatData} className="min-h-11">
-                                Coba lagi
-                            </Button>
+                        <div className="grid min-w-0 text-left text-sm leading-tight">
+                            <span className="truncate font-bold tracking-tight text-foreground">{appName || 'PERKIM'}</span>
+                            <span className="truncate text-[11px] text-muted-foreground">Peta Wilayah Kota Jambi</span>
                         </div>
-                    )}
+                    </div>
+                    <Button asChild size="sm" className="min-h-9 shrink-0">
+                        <Link href={route('login')}>Login</Link>
+                    </Button>
+                </header>
 
-                    {!loading && !error && data.kabkota.length === 0 && (
-                        <p className="absolute bottom-4 left-4 z-10 rounded-md bg-background/95 px-3 py-2 text-sm text-muted-foreground shadow-xs">
-                            Data tidak ditemukan.
-                        </p>
-                    )}
-                </SidebarInset>
-            </SidebarProvider>
+                <div className="absolute inset-x-0 bottom-0 top-14">
+                    {petaContent}
+                </div>
+            </div>
         </>
     );
 }

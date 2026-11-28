@@ -30,7 +30,7 @@ use App\Http\Controllers\Konfigurasi\PengaturanController;
 Route::get('/', [PetaController::class, 'index'])->name('peta');
 Route::get('/peta/data', [PetaController::class, 'data'])->name('peta.data');
 
-Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('auth')->name('Dashboard');
+Route::get('/dashboard', [PetaController::class, 'index'])->name('Dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::post('/set-tahun', function (Request $request) {

@@ -44,9 +44,9 @@ export function AppSidebar({ collapsible = 'icon', variant = 'sidebar' }: AppSid
 
     return (
         <Sidebar collapsible={collapsible} variant={variant}>
-            <SidebarHeader className="border-b border-sidebar-border px-4 py-3">
-                <Link href="/dashboard" className="flex items-center gap-3 group">
-                    <div className={`flex aspect-square size-8 items-center justify-center rounded-lg font-bold shadow-sm ${logoUrl ? '' : 'bg-primary text-primary-foreground'}`}>
+            <SidebarHeader className="border-b border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-2">
+                <Link href="/dashboard" className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
+                    <div className={`flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg font-bold shadow-sm ${logoUrl ? '' : 'bg-primary text-primary-foreground'}`}>
                         {logoUrl ? <img src={logoUrl} alt="" className="size-8 rounded-lg object-contain" /> : <Building className="size-4" />}
                     </div>
                     <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
@@ -57,7 +57,7 @@ export function AppSidebar({ collapsible = 'icon', variant = 'sidebar' }: AppSid
                     </div>
                 </Link>
             </SidebarHeader>
-            <SidebarContent className="px-2 py-2">
+            <SidebarContent className="px-2 py-2 group-data-[collapsible=icon]:px-0">
                 {navGroups.map((group) => (
                     <NavGroup key={group.title} title={group.title} items={group.items} />
                 ))}
