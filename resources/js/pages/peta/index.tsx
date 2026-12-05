@@ -1,25 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { PageProps } from '@/types';
-import { Building, Maximize, Minimize, Minus, Plus } from 'lucide-react';
+import { Building, LocateFixed, Maximize, Minimize, Minus, Plus } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from '@/components/ui/button';
-import {
-    SidebarInset,
-    SidebarProvider,
-    SidebarTrigger,
-    Sidebar,
-    SidebarContent,
-    SidebarHeader,
-    SidebarFooter,
-    SidebarRail,
-} from '@/components/ui/sidebar';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { BASEMAPS, BasemapId, DEFAULT_BASEMAP, buatLayerBasemap } from '@/lib/map-basemaps';
 import { ThemeProvider } from '@/context/theme-provider';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { Header } from '@/components/layout/header';
-import { FilterPeta } from '@/components/peta/filter-peta';
+import { LayerPeta, PanelPeta, SEMUA_WILAYAH } from '@/components/peta/panel-peta';
 
 type Level = 'kabkota' | 'kecamatan' | 'kelurahan';
 
@@ -56,6 +47,35 @@ function kelompokkan(fitur: PetaFeature[]): DataPeta {
     return hasil;
 }
 
+// Palet warna untuk membedakan kecamatan atau kelurahan. Warna diberikan berdasarkan nomor urut.
+// Warna yang sama bisa muncul lagi di kecamatan lain, karena hanya satu kecamatan tampil per waktu.
+const PALET_KECAMATAN = [
+    '#2563eb',
+    '#dc2626',
+    '#16a34a',
+    '#ca8a04',
+    '#9333ea',
+    '#0891b2',
+    '#ea580c',
+    '#db2777',
+    '#4f46e5',
+    '#65a30d',
+    '#0d9488',
+    '#be123c',
+];
+
+function warnaUnit(urutan: number): string {
+    return PALET_KECAMATAN[urutan % PALET_KECAMATAN.length];
+}
+
+// Pencarian GPS berhenti saat akurasi sudah sampai batas ini (meter), atau setelah batas waktu.
+const AKURASI_CUKUP = 5;
+const BATAS_WAKTU_LOKASI = 15000;
+// Di atas nilai ini, posisi dianggap kurang akurat dan pengguna diberi catatan.
+const AKURASI_RENDAH = 100;
+// Zoom saat peta berpindah ke lokasi perangkat. Dibatasi oleh zoom maksimum basemap aktif.
+const ZOOM_LOKASI = 18;
+
 export default function PetaIndex() {
     const { appName, logoUrl, auth } = usePage<PageProps>().props;
     const sudahLogin = Boolean(auth?.user);
@@ -66,17 +86,28 @@ export default function PetaIndex() {
     // Wrapper ini berisi peta dan panel filter, sehingga keduanya ikut masuk layar penuh.
     const kontainerRef = useRef<HTMLDivElement>(null);
     const [layarPenuh, setLayarPenuh] = useState(false);
+    // Titik dan radius akurasi GPS perangkat. Dibuat saat tombol Lokasi saya diklik.
+    const penandaLokasiRef = useRef<L.LayerGroup | null>(null);
+    const [mencariLokasi, setMencariLokasi] = useState(false);
+    const [pesanLokasi, setPesanLokasi] = useState<string | null>(null);
+    // Akurasi GPS terakhir dalam meter. Null berarti belum ada posisi yang diterima.
+    const [akurasiGps, setAkurasiGps] = useState<number | null>(null);
+    const pantauLokasiRef = useRef<number | null>(null);
+    const batasWaktuLokasiRef = useRef<number | null>(null);
 
     const [data, setData] = useState<DataPeta>(KOSONG);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
-    // Kedua panel default-nya minimize saat pertama kali dibuka.
-    const [filterTerbuka, setFilterTerbuka] = useState(false);
-    const [layerTerbuka, setLayerTerbuka] = useState(false);
+    // Panel kiri default-nya tertutup saat pertama kali dibuka.
+    const [panelTerbuka, setPanelTerbuka] = useState(false);
     const [kabkota, setKabkota] = useState<string>('');
     const [kecamatan, setKecamatan] = useState<string>('');
     const [kelurahan, setKelurahan] = useState<string>('');
+    // Transparansi isi poligon, 0 (transparan) sampai 1 (penuh). Diatur dari slider di panel filter.
+    const [opasitas, setOpasitas] = useState<number>(0.25);
+    // Dibaca oleh handler hover dan style saat peta digambar, tanpa menggambar ulang saat slider digeser.
+    const opasitasRef = useRef<number>(opasitas);
 
     // Data hanya berisi Kota Jambi, jadi kab/kota pertama langsung dipilih.
     useEffect(() => {
@@ -123,6 +154,90 @@ export default function PetaIndex() {
         }
     };
 
+    // Menghentikan pemantauan GPS yang sedang berjalan, termasuk batas waktunya.
+    const hentikanPantauLokasi = () => {
+        if (pantauLokasiRef.current !== null) {
+            navigator.geolocation.clearWatch(pantauLokasiRef.current);
+            pantauLokasiRef.current = null;
+        }
+        if (batasWaktuLokasiRef.current !== null) {
+            window.clearTimeout(batasWaktuLokasiRef.current);
+            batasWaktuLokasiRef.current = null;
+        }
+    };
+
+    // Memindahkan peta ke posisi GPS perangkat. Perlu izin lokasi dan konteks aman (HTTPS atau localhost).
+    // Browser terus memperbarui posisi, jadi akurasi bisa membaik. Pemantauan berhenti saat akurasi
+    // sudah cukup baik atau setelah batas waktu.
+    const lokasiSaya = () => {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+        if (!navigator.geolocation) {
+            setPesanLokasi('Perangkat ini tidak mendukung GPS.');
+            return;
+        }
+        hentikanPantauLokasi();
+        setMencariLokasi(true);
+        setPesanLokasi(null);
+        setAkurasiGps(null);
+        let posisiPertama = true;
+
+        pantauLokasiRef.current = navigator.geolocation.watchPosition(
+            (posisi) => {
+                const titik: L.LatLngExpression = [posisi.coords.latitude, posisi.coords.longitude];
+                const akurasi = posisi.coords.accuracy;
+                penandaLokasiRef.current?.remove();
+                // Radius lingkaran sama dengan akurasi dalam meter. Lingkaran digambar dulu, lalu titik di atasnya.
+                const lingkaran = L.circle(titik, {
+                    radius: akurasi,
+                    color: '#2563eb',
+                    weight: 1,
+                    fillColor: '#2563eb',
+                    fillOpacity: 0.15,
+                });
+                const titikPusat = L.circleMarker(titik, {
+                    radius: 8,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: '#2563eb',
+                    fillOpacity: 1,
+                });
+                penandaLokasiRef.current = L.layerGroup([lingkaran, titikPusat]).addTo(map);
+                setAkurasiGps(Math.round(akurasi));
+                setPesanLokasi(null);
+                if (posisiPertama) {
+                    map.setView(titik, Math.min(ZOOM_LOKASI, map.getMaxZoom()));
+                    posisiPertama = false;
+                }
+                setMencariLokasi(false);
+                if (akurasi <= AKURASI_CUKUP) {
+                    hentikanPantauLokasi();
+                }
+            },
+            (galat) => {
+                // Izin ditolak tidak mungkin pulih, jadi pencarian dihentikan.
+                if (galat.code === galat.PERMISSION_DENIED) {
+                    hentikanPantauLokasi();
+                    setMencariLokasi(false);
+                    setPesanLokasi('Izin lokasi ditolak. Aktifkan izin lokasi di browser.');
+                    return;
+                }
+                // Posisi belum tersedia bisa berubah dalam hitungan detik, jadi pencarian tetap berjalan
+                // sampai batas waktu. Pesan ini menjelaskan penyebab yang paling umum di perangkat.
+                setPesanLokasi(
+                    'Sinyal lokasi belum tersedia. Pastikan Layanan Lokasi dan Wi-Fi aktif. Pencarian masih berjalan.'
+                );
+            },
+            { enableHighAccuracy: true, maximumAge: 0 }
+        );
+
+        // Batas waktu menghentikan pemantauan, walaupun akurasinya belum cukup baik.
+        batasWaktuLokasiRef.current = window.setTimeout(() => {
+            hentikanPantauLokasi();
+            setMencariLokasi(false);
+        }, BATAS_WAKTU_LOKASI);
+    };
+
     useEffect(() => {
         if (!mapRef.current) return;
         // Kontrol zoom dibuat sendiri di kanan bawah. View awal wajib ada sebelum peta dipakai.
@@ -131,6 +246,15 @@ export default function PetaIndex() {
         return () => {
             map.remove();
             mapInstanceRef.current = null;
+            penandaLokasiRef.current = null;
+            if (pantauLokasiRef.current !== null) {
+                navigator.geolocation.clearWatch(pantauLokasiRef.current);
+                pantauLokasiRef.current = null;
+            }
+            if (batasWaktuLokasiRef.current !== null) {
+                window.clearTimeout(batasWaktuLokasiRef.current);
+                batasWaktuLokasiRef.current = null;
+            }
         };
     }, [sudahLogin]);
 
@@ -165,11 +289,65 @@ export default function PetaIndex() {
               ? data.kecamatan.find((f) => f.properties.NAMOBJ === kecamatan)
               : data.kabkota.find((f) => f.properties.NAMOBJ === kabkota);
 
+        // Opasitas slider dipakai sebagai batas atas. Poligon tunggal memakai nilai relatif,
+        // supaya tetap lebih transparan daripada poligon unit.
         const gaya = kelurahan
-            ? { color: '#0f766e', weight: 3, fillOpacity: 0.15 }
+            ? { color: '#0f766e', weight: 3, fillOpacity: opasitasRef.current * 0.6, faktorOpasitas: 0.6 }
             : kecamatan
-              ? { color: '#2563eb', weight: 3, fillOpacity: 0.15 }
-              : { color: '#1e293b', weight: 2, fillOpacity: 0.05 };
+              ? { color: '#2563eb', weight: 3, fillOpacity: opasitasRef.current * 0.6, faktorOpasitas: 0.6 }
+              : { color: '#1e293b', weight: 2, fillOpacity: opasitasRef.current * 0.2, faktorOpasitas: 0.2 };
+
+        // Tanpa kelurahan terpilih, unit digambar satu per satu dengan warna berbeda:
+        // kab/kota -> kecamatan di dalamnya, kecamatan -> kelurahan di dalamnya.
+        // Hover menaikkan opacity isi, supaya unit yang disorot terlihat jelas.
+        const unitBagi = kelurahan
+            ? []
+            : kecamatan
+              ? data.kelurahan.filter((f) => f.properties.WADMKC === kecamatan)
+              : kabkota
+                ? data.kecamatan.filter((f) => f.properties.WADMKK === kabkota)
+                : [];
+        if (unitBagi.length > 0) {
+            const urutan = new Map(unitBagi.map((f, i) => [f.properties.NAMOBJ, i]));
+            const poligon = L.geoJSON(unitBagi as GeoJSON.Feature[], {
+                style: (feature) => {
+                    const warna = warnaUnit(urutan.get(feature?.properties?.NAMOBJ) ?? 0);
+                    return { color: warna, weight: 2, fillColor: warna, fillOpacity: opasitasRef.current, faktorOpasitas: 1 };
+                },
+                onEachFeature: (feature, layer) => {
+                    const nama = feature.properties.NAMOBJ as string;
+                    layer.bindTooltip(nama, { sticky: true });
+                    layer.on('mouseover', () => {
+                        (layer as L.Path).setStyle({
+                            fillOpacity: Math.min(1, opasitasRef.current + 0.35),
+                            weight: 3,
+                        });
+                    });
+                    layer.on('mouseout', () => {
+                        (layer as L.Path).setStyle({ fillOpacity: opasitasRef.current, weight: 2 });
+                    });
+                    // Klik poligon memilih wilayah tersebut, sama seperti memilih dropdown.
+                    layer.on('click', () => {
+                        const props = feature.properties;
+                        if (kecamatan) {
+                            setKabkota(props.WADMKK);
+                            setKecamatan(props.WADMKC ?? '');
+                            setKelurahan(props.NAMOBJ);
+                        } else {
+                            setKabkota(props.WADMKK);
+                            setKecamatan(props.NAMOBJ);
+                            setKelurahan('');
+                        }
+                    });
+                },
+            }).addTo(grup);
+
+            map.fitBounds(poligon.getBounds(), {
+                animate: animasi,
+                padding: [24, 24],
+            });
+            return;
+        }
 
         const sumber = fiturAktif ? [fiturAktif] : data.kabkota;
         const poligon = L.geoJSON(sumber as GeoJSON.Feature[], { style: gaya }).addTo(grup);
@@ -186,6 +364,24 @@ export default function PetaIndex() {
         }
     }, [data, loading, error, kabkota, kecamatan, kelurahan, sudahLogin]);
 
+    // Transparansi hanya mengubah style poligon yang sudah tampil, tanpa menggambar ulang atau mengubah zoom.
+    useEffect(() => {
+        opasitasRef.current = opasitas;
+        const grup = layerRef.current;
+        if (!grup) return;
+
+        grup.eachLayer((layer) => {
+            if (layer instanceof L.GeoJSON) {
+                layer.eachLayer((sub) => {
+                    if (sub instanceof L.Path) {
+                        const faktor = (sub.options as L.PathOptions & { faktorOpasitas?: number }).faktorOpasitas ?? 1;
+                        sub.setStyle({ fillOpacity: Math.min(1, opasitas * faktor) });
+                    }
+                });
+            }
+        });
+    }, [opasitas]);
+
     const daftarKabkota = data.kabkota.map((f) => f.properties.NAMOBJ);
     const daftarKecamatan = data.kecamatan
         .filter((f) => f.properties.WADMKK === kabkota)
@@ -196,14 +392,25 @@ export default function PetaIndex() {
               .map((f) => f.properties.NAMOBJ)
         : [];
     const filterPeta = (
-        <FilterPeta
+        <PanelPeta
+            terbuka={panelTerbuka}
+            onTerbuka={setPanelTerbuka}
+            logo={
+                <div className={`flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg font-bold shadow-sm ${logoUrl ? '' : 'bg-primary text-primary-foreground'}`}>
+                    {logoUrl ? <img src={logoUrl} alt="" className="size-8 rounded-lg object-contain" /> : <Building className="size-4" aria-hidden="true" />}
+                </div>
+            }
+            tampilkanIdentitas={!sudahLogin}
+            nama={appName || 'PERKIM'}
+            subjudul="Peta Wilayah Kota Jambi"
+            aksi={
+                sudahLogin ? null : (
+                    <Button asChild className="min-h-9 w-full">
+                        <Link href={route('login')}>Login</Link>
+                    </Button>
+                )
+            }
             kabkota={kabkota}
-            basemap={basemap}
-            onBasemap={setBasemap}
-            filterTerbuka={filterTerbuka}
-            onFilterTerbuka={setFilterTerbuka}
-            layerTerbuka={layerTerbuka}
-            onLayerTerbuka={setLayerTerbuka}
             onKabkota={(v) => {
                 setKabkota(v);
                 setKecamatan('');
@@ -212,12 +419,14 @@ export default function PetaIndex() {
             daftarKabkota={daftarKabkota}
             kecamatan={kecamatan}
             onKecamatan={(v) => {
-                setKecamatan(v);
+                setKecamatan(v === SEMUA_WILAYAH ? '' : v);
                 setKelurahan('');
             }}
             daftarKecamatan={daftarKecamatan}
             kelurahan={kelurahan}
-            onKelurahan={setKelurahan}
+            onKelurahan={(v) => setKelurahan(v === SEMUA_WILAYAH ? '' : v)}
+            opasitas={opasitas}
+            onOpasitas={setOpasitas}
             daftarKelurahan={daftarKelurahan}
             portalContainer={layarPenuh ? kontainerRef.current : null}
         />
@@ -225,10 +434,39 @@ export default function PetaIndex() {
 
     const petaContent = (
         <div ref={kontainerRef} className="absolute inset-0 z-0 isolate bg-background">
-            <div ref={mapRef} className="absolute inset-0" />
+            {/* Outline fokus hanya untuk container saat navigasi keyboard. Elemen anak (SVG poligon) tidak menampilkan outline saat diklik. */}
+            <div ref={mapRef} className="absolute inset-0 outline-none focus-visible:outline-2 focus-visible:outline-ring [&_*]:!outline-none" />
             {filterPeta}
+            <LayerPeta basemap={basemap} onBasemap={setBasemap} geser={panelTerbuka} />
             {/* Tumpukan kontrol kanan bawah. Jarak bawah 3rem menyisakan ruang untuk atribusi Leaflet. */}
-            <div className="absolute bottom-12 right-3 z-[1000] flex flex-col gap-2">
+            <div className="absolute bottom-12 right-3 z-[1000] flex flex-col items-end gap-2">
+                {pesanLokasi && (
+                    <p role="alert" className="max-w-56 rounded-md bg-background/95 px-3 py-2 text-right text-sm text-destructive shadow-xs">
+                        {pesanLokasi}
+                    </p>
+                )}
+                {akurasiGps !== null && (
+                    <p className="max-w-56 rounded-md bg-background/95 px-3 py-2 text-right text-sm text-muted-foreground shadow-xs">
+                        Akurasi GPS: ±{akurasiGps} m
+                        <span className="block text-xs">Lingkaran biru menunjukkan area perkiraan posisi Anda.</span>
+                        {akurasiGps > AKURASI_RENDAH && (
+                            <span className="block text-xs text-destructive">
+                                Akurasi rendah. Coba di area terbuka untuk sinyal GPS yang lebih baik.
+                            </span>
+                        )}
+                    </p>
+                )}
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={lokasiSaya}
+                    disabled={mencariLokasi}
+                    aria-label="Lokasi saya"
+                    title="Lokasi saya"
+                    className="bg-background shadow-md"
+                >
+                    <LocateFixed aria-hidden="true" className={`size-6 text-blue-600 ${mencariLokasi ? 'animate-pulse' : ''}`} />
+                </Button>
                 <Button
                     variant="outline"
                     size="icon"
@@ -304,22 +542,7 @@ export default function PetaIndex() {
         <>
             <Head title="Peta Wilayah" />
             <div className="relative h-svh overflow-hidden">
-                <header className="absolute inset-x-0 top-0 z-[1000] flex h-14 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur">
-                    <div className="flex min-w-0 items-center gap-3">
-                        <div className={`flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg font-bold shadow-sm ${logoUrl ? '' : 'bg-primary text-primary-foreground'}`}>
-                            {logoUrl ? <img src={logoUrl} alt="" className="size-8 rounded-lg object-contain" /> : <Building className="size-4" aria-hidden="true" />}
-                        </div>
-                        <div className="grid min-w-0 text-left text-sm leading-tight">
-                            <span className="truncate font-bold tracking-tight text-foreground">{appName || 'PERKIM'}</span>
-                            <span className="truncate text-[11px] text-muted-foreground">Peta Wilayah Kota Jambi</span>
-                        </div>
-                    </div>
-                    <Button asChild size="sm" className="min-h-9 shrink-0">
-                        <Link href={route('login')}>Login</Link>
-                    </Button>
-                </header>
-
-                <div className="absolute inset-x-0 bottom-0 top-14">
+                <div className="absolute inset-0">
                     {petaContent}
                 </div>
             </div>

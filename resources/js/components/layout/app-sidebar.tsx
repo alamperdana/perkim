@@ -44,7 +44,7 @@ export function AppSidebar({ collapsible = 'icon', variant = 'sidebar' }: AppSid
 
     return (
         <Sidebar collapsible={collapsible} variant={variant}>
-            <SidebarHeader className="border-b border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-2">
+            <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:px-0">
                 <Link href="/dashboard" className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
                     <div className={`flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg font-bold shadow-sm ${logoUrl ? '' : 'bg-primary text-primary-foreground'}`}>
                         {logoUrl ? <img src={logoUrl} alt="" className="size-8 rounded-lg object-contain" /> : <Building className="size-4" />}
