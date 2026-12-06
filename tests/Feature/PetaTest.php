@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\PetaWilayah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PetaTest extends TestCase
@@ -52,5 +53,51 @@ class PetaTest extends TestCase
 
         $response->assertOk();
         $response->assertExactJson([]);
+    }
+
+    public function test_cari_jalan_menolak_kueri_terlalu_pendek_atau_karakter_berbahaya(): void
+    {
+        $this->getJson('/peta/cari-jalan?q=ab')->assertUnprocessable()->assertJsonValidationErrors('q');
+        $this->getJson('/peta/cari-jalan?q=' . urlencode('a";b x'))->assertUnprocessable()->assertJsonValidationErrors('q');
+    }
+
+    public function test_cari_jalan_mengelompokkan_segmen_per_nama(): void
+    {
+        Http::fake([
+            'overpass-api.de/*' => Http::response([
+                'elements' => [
+                    [
+                        'type' => 'way',
+                        'id' => 1,
+                        'tags' => ['name' => 'Jalan Walisongo', 'highway' => 'tertiary'],
+                        'geometry' => [['lat' => -1.6, 'lon' => 103.6], ['lat' => -1.61, 'lon' => 103.61]],
+                    ],
+                    [
+                        'type' => 'way',
+                        'id' => 2,
+                        'tags' => ['name' => 'Jalan Walisongo', 'highway' => 'tertiary'],
+                        'geometry' => [['lat' => -1.61, 'lon' => 103.61], ['lat' => -1.62, 'lon' => 103.62]],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $response = $this->getJson('/peta/cari-jalan?q=wali songo');
+
+        $response->assertOk();
+        $response->assertJsonCount(1);
+        $response->assertJsonPath('0.nama', 'Jalan Walisongo');
+        $response->assertJsonCount(2, '0.segmen');
+        $response->assertJsonPath('0.segmen.0.0', [103.6, -1.6]);
+    }
+
+    public function test_cari_jalan_mengembalikan_503_saat_overpass_gagal(): void
+    {
+        Http::fake(['overpass-api.de/*' => Http::response('busy', 502)]);
+
+        $response = $this->getJson('/peta/cari-jalan?q=wali songo');
+
+        $response->assertStatus(503);
+        $response->assertJsonPath('message', 'Pencarian jalan sedang tidak tersedia. Coba lagi beberapa saat.');
     }
 }

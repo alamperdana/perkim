@@ -27,9 +27,23 @@ interface PanelFilterProps {
     daftarKelurahan: string[];
     opasitas: number;
     onOpasitas: (nilai: number) => void;
+    // Warna dan transparansi garis jalan hasil pencarian.
+    warnaGaris: string;
+    onWarnaGaris: (warna: string) => void;
+    opasitasGaris: number;
+    onOpasitasGaris: (nilai: number) => void;
     // Saat fullscreen, opsi dropdown harus dirender di dalam elemen fullscreen.
     portalContainer?: HTMLElement | null;
 }
+
+// Pilihan warna garis jalan. Nilai dipakai langsung sebagai warna CSS dan warna garis Leaflet.
+export const PILIHAN_WARNA_GARIS = [
+    { nilai: '#dc2626', label: 'Merah' },
+    { nilai: '#2563eb', label: 'Biru' },
+    { nilai: '#16a34a', label: 'Hijau' },
+    { nilai: '#eab308', label: 'Kuning' },
+    { nilai: '#1e293b', label: 'Hitam' },
+] as const;
 
 // Isi panel kiri: filter wilayah dan transparansi, lalu pembatas, lalu pilihan layer.
 export function PanelFilter({
@@ -44,6 +58,10 @@ export function PanelFilter({
     daftarKelurahan,
     opasitas,
     onOpasitas,
+    warnaGaris,
+    onWarnaGaris,
+    opasitasGaris,
+    onOpasitasGaris,
     portalContainer,
 }: PanelFilterProps) {
     return (
@@ -116,6 +134,39 @@ export function PanelFilter({
                 />
             </div>
 
+            <div className="flex flex-col gap-1.5">
+                <Label>Warna tempat dan jalan</Label>
+                <div className="flex items-center gap-2" role="radiogroup" aria-label="Warna tempat dan jalan">
+                    {PILIHAN_WARNA_GARIS.map((pilihan) => (
+                        <button
+                            key={pilihan.nilai}
+                            type="button"
+                            role="radio"
+                            aria-checked={warnaGaris === pilihan.nilai}
+                            aria-label={pilihan.label}
+                            title={pilihan.label}
+                            onClick={() => onWarnaGaris(pilihan.nilai)}
+                            className={`size-7 rounded-full border-2 ${warnaGaris === pilihan.nilai ? 'border-foreground ring-2 ring-ring' : 'border-background'}`}
+                            style={{ backgroundColor: pilihan.nilai }}
+                        />
+                    ))}
+                </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor="opasitas-garis">Transparansi tempat dan jalan ({Math.round(opasitasGaris * 100)}%)</Label>
+                <input
+                    id="opasitas-garis"
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={5}
+                    value={Math.round(opasitasGaris * 100)}
+                    onChange={(e) => onOpasitasGaris(Number(e.target.value) / 100)}
+                    className="h-9 w-full cursor-pointer accent-primary"
+                />
+            </div>
+
         </div>
     );
 }
@@ -131,7 +182,8 @@ interface LayerPetaProps {
 // dan tertutup lagi setelah memilih layer.
 export function LayerPeta({ basemap, onBasemap, geser }: LayerPetaProps) {
     const [terbuka, setTerbuka] = useState(false);
-    const basemapAktif = Object.values(BASEMAPS).filter((b) => b.enabled);
+    // Layer yang sedang aktif sudah tampil sebagai thumbnail, jadi tidak diulang di daftar pilihan.
+    const basemapLain = Object.values(BASEMAPS).filter((b) => b.enabled && b.id !== basemap);
     const layerAktif = BASEMAPS[basemap];
 
     const pilih = (id: BasemapId) => {
@@ -152,7 +204,7 @@ export function LayerPeta({ basemap, onBasemap, geser }: LayerPetaProps) {
                 aria-label={`Ganti layer peta, sekarang: ${layerAktif.label}`}
                 aria-expanded={terbuka}
                 title="Ganti layer peta"
-                className="relative h-12 w-16 shrink-0 overflow-hidden rounded-md border-2 border-primary bg-muted shadow-md"
+                className="relative h-16 w-24 shrink-0 overflow-hidden rounded-md border-2 border-primary bg-muted shadow-md"
             >
                 <img src={urlThumbnail(layerAktif)} alt="" className="size-full object-cover" />
                 <span className="absolute inset-x-0 bottom-0 bg-black/60 px-0.5 text-[10px] font-medium leading-4 text-white">
@@ -161,28 +213,21 @@ export function LayerPeta({ basemap, onBasemap, geser }: LayerPetaProps) {
             </button>
 
             {terbuka && (
-                <div role="radiogroup" aria-label="Pilih layer peta" className="flex flex-col-reverse gap-1.5">
-                    {basemapAktif.map((b) => {
-                        const aktif = b.id === basemap;
-                        return (
-                            <button
-                                key={b.id}
-                                type="button"
-                                role="radio"
-                                aria-checked={aktif}
-                                aria-label={`Layer peta: ${b.label}`}
-                                onClick={() => pilih(b.id)}
-                                className={`relative h-12 w-16 shrink-0 overflow-hidden rounded-md border-2 bg-muted transition-colors ${
-                                    aktif ? "border-primary" : "border-transparent hover:border-muted-foreground/40"
-                                }`}
-                            >
-                                <img src={urlThumbnail(b)} alt="" className="size-full object-cover" />
-                                <span className="absolute inset-x-0 bottom-0 bg-black/60 px-0.5 text-[10px] font-medium leading-4 text-white">
-                                    {b.label}
-                                </span>
-                            </button>
-                        );
-                    })}
+                <div role="group" aria-label="Pilih layer peta" className="flex flex-col-reverse gap-1.5">
+                    {basemapLain.map((b) => (
+                        <button
+                            key={b.id}
+                            type="button"
+                            aria-label={`Ganti ke layer peta: ${b.label}`}
+                            onClick={() => pilih(b.id)}
+                            className="relative h-16 w-24 shrink-0 overflow-hidden rounded-md border-2 border-transparent bg-muted transition-colors hover:border-muted-foreground/40"
+                        >
+                            <img src={urlThumbnail(b)} alt="" className="size-full object-cover" />
+                            <span className="absolute inset-x-0 bottom-0 bg-black/60 px-0.5 text-[10px] font-medium leading-4 text-white">
+                                {b.label}
+                            </span>
+                        </button>
+                    ))}
                 </div>
             )}
         </div>
@@ -195,8 +240,6 @@ interface PanelPetaProps extends PanelFilterProps {
     logo: ReactNode;
     nama: string;
     subjudul: string;
-    // Tombol tambahan di bawah filter, misalnya Login untuk tamu.
-    aksi?: ReactNode;
     // Saat false, logo dan nama aplikasi tidak tampil di panel. Dipakai saat login, karena sidebar template sudah menampilkannya.
     tampilkanIdentitas?: boolean;
 }
@@ -209,7 +252,6 @@ export function PanelPeta({
     logo,
     nama,
     subjudul,
-    aksi,
     tampilkanIdentitas = true,
     ...filter
 }: PanelPetaProps) {
@@ -233,7 +275,6 @@ export function PanelPeta({
                         </>
                     )}
                     <PanelFilter {...filter} />
-                    {aksi && <div className="mt-auto">{aksi}</div>}
                 </aside>
             )}
             <button
@@ -242,11 +283,11 @@ export function PanelPeta({
                 aria-label={terbuka ? "Tutup panel peta" : "Buka panel peta"}
                 aria-expanded={terbuka}
                 title={terbuka ? "Tutup panel peta" : "Buka panel peta"}
-                className={`absolute top-1/2 z-[1000] flex h-16 w-4 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 bg-background text-muted-foreground shadow-md transition-[left] duration-200 hover:bg-accent hover:text-accent-foreground ${
+                className={`absolute top-1/2 z-[1000] flex h-12 w-6 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 bg-background text-muted-foreground shadow-md transition-[left] duration-200 hover:bg-accent hover:text-accent-foreground ${
                     terbuka ? "left-[min(18rem,85vw)]" : "left-0"
                 }`}
             >
-                {terbuka ? <ChevronLeft className="size-3.5" aria-hidden="true" /> : <ChevronRight className="size-3.5" aria-hidden="true" />}
+                {terbuka ? <ChevronLeft className="size-4" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
             </button>
         </>
     );

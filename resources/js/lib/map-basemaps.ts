@@ -17,7 +17,7 @@ export const BASEMAPS: Record<BasemapId, BasemapConfig> = {
         label: 'OSM',
         url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
+        maxZoom: 21,
         enabled: true,
     },
     rbi: {
@@ -25,7 +25,7 @@ export const BASEMAPS: Record<BasemapId, BasemapConfig> = {
         label: 'RBI',
         url: 'https://geoservices.big.go.id/rbi/rest/services/BASEMAP/Rupabumi_Indonesia/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Sumber: Badan Informasi Geospasial (BIG)',
-        maxZoom: 19,
+        maxZoom: 21,
         enabled: true,
     },
     dpupr: {
@@ -33,7 +33,7 @@ export const BASEMAPS: Record<BasemapId, BasemapConfig> = {
         label: 'GIS DPUPR',
         url: '[URL_TILE_GIS_DPUPR]',
         attribution: '[ATRIBUSI_GIS_DPUPR]',
-        maxZoom: 19,
+        maxZoom: 21,
         enabled: false,
     },
     'google-peta': {
