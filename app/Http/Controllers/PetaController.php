@@ -54,7 +54,8 @@ class PetaController extends Controller
         ]);
 
         $kata = trim(preg_replace('/\s+/', ' ', $request->string('q')->toString()));
-        $kunci = 'peta.cari-jalan.' . mb_strtolower($kata);
+        // Kunci cache di-hash agar panjangnya tetap pendek dan tidak bisa membesar tak terkendali.
+        $kunci = 'peta.cari-jalan.' . sha1(mb_strtolower($kata));
 
         try {
             $hasil = Cache::remember($kunci, now()->addHour(), function () use ($kata) {

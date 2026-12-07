@@ -29,8 +29,9 @@ use App\Http\Controllers\Konfigurasi\PengaturanController;
 
 Route::get('/', [PetaController::class, 'index'])->name('peta');
 Route::get('/peta/data', [PetaController::class, 'data'])->name('peta.data');
-Route::get('/peta/cari-jalan', [PetaController::class, 'cariJalan'])->name('peta.cari-jalan');
-Route::get('/peta/garis-jalan', [PetaController::class, 'garisJalan'])->name('peta.garis-jalan');
+// Dibatasi per IP agar layanan Overpass dan Nominatim tidak dibanjiri permintaan.
+Route::get('/peta/cari-jalan', [PetaController::class, 'cariJalan'])->middleware('throttle:30,1')->name('peta.cari-jalan');
+Route::get('/peta/garis-jalan', [PetaController::class, 'garisJalan'])->middleware('throttle:60,1')->name('peta.garis-jalan');
 
 Route::get('/dashboard', [PetaController::class, 'index'])->name('Dashboard');
 
