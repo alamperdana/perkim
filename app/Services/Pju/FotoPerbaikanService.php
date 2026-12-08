@@ -47,9 +47,7 @@ class FotoPerbaikanService
         'image/avif',
     ];
 
-    public function __construct(private ImageManager $manager)
-    {
-    }
+    public function __construct(private ImageManager $manager) {}
 
     /**
      * Kompres, simpan, dan catat satu foto perbaikan.
@@ -60,6 +58,10 @@ class FotoPerbaikanService
 
         if ($isi === false) {
             throw new RuntimeException('Berkas foto tidak dapat dibaca.');
+        }
+
+        if (strlen($isi) > self::UKURAN_MAKSIMAL_KB * 1024) {
+            throw new RuntimeException('Ukuran foto melebihi batas '.self::UKURAN_MAKSIMAL_KB.' KB.');
         }
 
         $mime = finfo_buffer(finfo_open(FILEINFO_MIME_TYPE), $isi) ?: '';
@@ -125,10 +127,30 @@ class FotoPerbaikanService
      */
     public function hapus(PjuFoto $foto): void
     {
-        DB::afterCommit(function () use ($foto) {
-            Storage::disk(self::DISK)->delete($foto->path);
+        $path = $foto->path;
+
+        DB::afterCommit(function () use ($path) {
+            Storage::disk(self::DISK)->delete($path);
+            $this->bersihkanDirektoriKosong(dirname($path));
         });
 
         $foto->delete();
+    }
+
+    /**
+     * Hapus direktori {bulan} lalu {tahun} jika sudah kosong. Berhenti di DIREKTORI.
+     */
+    private function bersihkanDirektoriKosong(string $dir): void
+    {
+        $disk = Storage::disk(self::DISK);
+
+        while ($dir !== self::DIREKTORI && str_starts_with($dir, self::DIREKTORI.'/')) {
+            if ($disk->files($dir) !== [] || $disk->directories($dir) !== []) {
+                return;
+            }
+
+            $disk->deleteDirectory($dir);
+            $dir = dirname($dir);
+        }
     }
 }

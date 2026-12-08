@@ -2,13 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { BASEMAPS, BasemapId, urlThumbnail } from "@/lib/map-basemaps";
 
 // Nilai sentinel untuk opsi "semua" di dropdown kecamatan dan kelurahan.
@@ -68,56 +62,53 @@ export function PanelFilter({
         <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
                 <Label htmlFor="kabkota">Kabupaten / Kota</Label>
-                <Select value={kabkota} onValueChange={onKabkota} disabled={daftarKabkota.length === 0}>
-                    <SelectTrigger id="kabkota" className="h-9 w-full">
-                        <SelectValue placeholder="Pilih kabupaten/kota" />
-                    </SelectTrigger>
-                    <SelectContent container={portalContainer}>
-                        {daftarKabkota.map((nama) => (
-                            <SelectItem key={nama} value={nama}>
-                                {nama}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <Combobox
+                    id="kabkota"
+                    value={kabkota}
+                    onValueChange={onKabkota}
+                    disabled={daftarKabkota.length === 0}
+                    placeholder="Pilih kabupaten/kota"
+                    searchPlaceholder="Cari kabupaten/kota..."
+                    emptyText="Kabupaten/kota tidak ditemukan."
+                    options={daftarKabkota.map((nama) => ({ value: nama, label: nama }))}
+                    portalContainer={portalContainer}
+                />
             </div>
 
             <div className="flex flex-col gap-1.5">
                 <Label htmlFor="kecamatan">Kecamatan</Label>
-                <Select value={kecamatan} onValueChange={onKecamatan} disabled={daftarKecamatan.length === 0}>
-                    <SelectTrigger id="kecamatan" className="h-9 w-full">
-                        <SelectValue placeholder="Pilih kecamatan" />
-                    </SelectTrigger>
-                    <SelectContent container={portalContainer}>
-                        <SelectItem value={SEMUA_WILAYAH}>Semua kecamatan</SelectItem>
-                        {daftarKecamatan.map((nama) => (
-                            <SelectItem key={nama} value={nama}>
-                                {nama}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <Combobox
+                    id="kecamatan"
+                    value={kecamatan}
+                    onValueChange={onKecamatan}
+                    disabled={daftarKecamatan.length === 0}
+                    placeholder="Pilih kecamatan"
+                    searchPlaceholder="Cari kecamatan..."
+                    emptyText="Kecamatan tidak ditemukan."
+                    options={[
+                        { value: SEMUA_WILAYAH, label: "Semua kecamatan" },
+                        ...daftarKecamatan.map((nama) => ({ value: nama, label: nama })),
+                    ]}
+                    portalContainer={portalContainer}
+                />
             </div>
 
             <div className="flex flex-col gap-1.5">
                 <Label htmlFor="kelurahan">Kelurahan</Label>
-                <Select
+                <Combobox
+                    id="kelurahan"
                     value={kelurahan}
                     onValueChange={onKelurahan}
                     disabled={!kecamatan || daftarKelurahan.length === 0}
-                >
-                    <SelectTrigger id="kelurahan" className="h-9 w-full">
-                        <SelectValue placeholder="Pilih kecamatan dulu" />
-                    </SelectTrigger>
-                    <SelectContent container={portalContainer}>
-                        <SelectItem value={SEMUA_WILAYAH}>Semua kelurahan</SelectItem>
-                        {daftarKelurahan.map((nama) => (
-                            <SelectItem key={nama} value={nama}>
-                                {nama}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                    placeholder="Pilih kecamatan dulu"
+                    searchPlaceholder="Cari kelurahan..."
+                    emptyText="Kelurahan tidak ditemukan."
+                    options={[
+                        { value: SEMUA_WILAYAH, label: "Semua kelurahan" },
+                        ...daftarKelurahan.map((nama) => ({ value: nama, label: nama })),
+                    ]}
+                    portalContainer={portalContainer}
+                />
             </div>
 
             <div className="flex flex-col gap-1.5">

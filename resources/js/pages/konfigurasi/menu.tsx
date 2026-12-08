@@ -9,7 +9,6 @@ import {
     Layers,
     Folder,
     FileText,
-    Loader2,
 } from 'lucide-react';
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout';
 import {
@@ -31,31 +30,9 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { FormDialog } from '@/components/crud/form-dialog';
+import { ConfirmDeleteDialog } from '@/components/crud/confirm-delete-dialog';
+import { Combobox } from '@/components/ui/combobox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import { IconRenderer } from '@/components/icon-renderer';
@@ -269,7 +246,7 @@ export default function MenuPage({ menus, mainMenuList, filters, can }: MenuProp
                                     <TableHead>URL</TableHead>
                                     <TableHead className="text-center w-20">Urutan</TableHead>
                                     <TableHead>Level</TableHead>
-                                    <TableHead className="text-right w-24 pr-4">Aksi</TableHead>
+                                    <TableHead className="text-right w-28 pr-4">Aksi</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -376,18 +353,18 @@ export default function MenuPage({ menus, mainMenuList, filters, can }: MenuProp
             </Card>
 
             {/* Dialog Form Modal (Tambah / Edit) */}
-            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                <DialogContent className="sm:max-w-xl">
-                    <DialogHeader>
-                        <DialogTitle>
-                            {selectedMenu ? 'Edit Menu' : 'Tambah Menu Baru'}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Konfigurasikan detail rute dan penempatan menu di navigasi
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleSubmit} className="space-y-4 py-2">
+            <FormDialog
+                open={isFormOpen}
+                onOpenChange={setIsFormOpen}
+                title={selectedMenu ? 'Edit Menu' : 'Tambah Menu Baru'}
+                description="Konfigurasikan detail rute dan penempatan menu di navigasi"
+                onSubmit={handleSubmit}
+                processing={form.processing}
+                isEdit={Boolean(selectedMenu)}
+                submitLabel="Tambah Menu"
+                size="sm:max-w-xl"
+            >
+                <div className="space-y-4">
                         <div className="space-y-2">
                             <Label>Level Menu</Label>
                             <RadioGroup
@@ -413,21 +390,15 @@ export default function MenuPage({ menus, mainMenuList, filters, can }: MenuProp
                         {form.data.level_menu === 'sub_menu' && (
                             <div className="space-y-2">
                                 <Label htmlFor="main_menu">Pilih Parent (Main Menu)</Label>
-                                <Select
+                                <Combobox
+                                    id="main_menu"
                                     value={form.data.main_menu}
                                     onValueChange={(val) => form.setData('main_menu', val)}
-                                >
-                                    <SelectTrigger id="main_menu">
-                                        <SelectValue placeholder="Pilih Main Menu" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {mainMenuList.map((m) => (
-                                            <SelectItem key={m.id} value={String(m.id)}>
-                                                {m.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    placeholder="Pilih Main Menu"
+                                    searchPlaceholder="Cari main menu..."
+                                    emptyText="Main menu tidak ditemukan."
+                                    options={mainMenuList.map((m) => ({ value: String(m.id), label: m.name }))}
+                                />
                             </div>
                         )}
 
@@ -522,59 +493,23 @@ export default function MenuPage({ menus, mainMenuList, filters, can }: MenuProp
                             </div>
                         )}
 
-                        <DialogFooter className="pt-4 border-t gap-2 sm:gap-0">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setIsFormOpen(false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Menyimpan...
-                                    </>
-                                ) : selectedMenu ? (
-                                    'Simpan Perubahan'
-                                ) : (
-                                    'Tambah Menu'
-                                )}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+                </div>
+            </FormDialog>
 
-            {/* Alert Dialog Konfirmasi Hapus */}
-            <AlertDialog
+            <ConfirmDeleteDialog
                 open={Boolean(menuToDelete)}
                 onOpenChange={(open) => !open && setMenuToDelete(null)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Hapus Menu?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Apakah Anda yakin ingin menghapus menu{' '}
-                            <span className="font-semibold text-foreground">
-                                "{menuToDelete?.name}"
-                            </span>
-                            ? Tindakan ini juga akan menghapus izin hak akses yang terkait dengan
-                            menu ini.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Batal</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={handleDelete}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        >
-                            Hapus Menu
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title="Hapus Menu?"
+                description={
+                    <>
+                        Apakah Anda yakin ingin menghapus menu{' '}
+                        <span className="font-semibold text-foreground">"{menuToDelete?.name}"</span>? Tindakan
+                        ini juga akan menghapus izin hak akses yang terkait dengan menu ini.
+                    </>
+                }
+                onConfirm={handleDelete}
+                confirmLabel="Hapus Menu"
+            />
         </AuthenticatedLayout>
     );
 }

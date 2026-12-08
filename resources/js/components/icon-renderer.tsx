@@ -1,40 +1,20 @@
 import React from 'react';
-import {
-    LayoutDashboard,
-    ClipboardCheck,
-    Settings,
-    BookOpen,
-    Users,
-    User,
-    Shield,
-    Key,
-    Database,
-    Folder,
-    FileText,
-    Calendar,
-    Layers,
-    type LucideIcon,
-} from 'lucide-react';
+import { DynamicIcon, type IconName } from 'lucide-react/dynamic';
+import { Layers } from 'lucide-react';
 
-const iconMap: Record<string, LucideIcon> = {
-    dashboard: LayoutDashboard,
-    'layout-dashboard': LayoutDashboard,
-    rekap: ClipboardCheck,
-    'clipboard-check': ClipboardCheck,
-    konfigurasi: Settings,
-    settings: Settings,
-    master: Database,
-    'master data': Database,
-    books: BookOpen,
-    book: BookOpen,
-    users: Users,
-    user: User,
-    role: Shield,
-    permission: Key,
-    calendar: Calendar,
-    tahun: Calendar,
-    folder: Folder,
-    file: FileText,
+// Alias untuk nama lama yang sudah tersimpan di database. Nama lucide yang
+// berbeda dipetakan di sini agar data lama tetap tampil sama.
+const aliasMap: Record<string, IconName> = {
+    dashboard: 'layout-dashboard',
+    rekap: 'clipboard-check',
+    konfigurasi: 'settings',
+    master: 'database',
+    'master data': 'database',
+    books: 'book-open',
+    book: 'book-open',
+    role: 'shield',
+    permission: 'key',
+    tahun: 'calendar',
 };
 
 interface IconRendererProps {
@@ -48,7 +28,7 @@ export function IconRenderer({ name, className = 'size-4' }: IconRendererProps) 
     }
 
     const key = name.toLowerCase().trim().replace(/^ti\s+ti-/, '').replace(/^ti-/, '');
-    const Icon = iconMap[key] || Layers;
+    const iconName = (aliasMap[key] ?? key) as IconName;
 
-    return <Icon className={className} />;
+    return <DynamicIcon name={iconName} className={className} fallback={() => <Layers className={className} />} />;
 }

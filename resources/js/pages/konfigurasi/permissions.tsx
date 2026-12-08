@@ -1,23 +1,14 @@
 import React, { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Pencil, Trash2, KeyRound, Loader2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, KeyRound } from 'lucide-react';
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { FormDialog } from '@/components/crud/form-dialog';
+import { ConfirmDeleteDialog } from '@/components/crud/confirm-delete-dialog';
 
 interface PermissionItem {
     id: number;
@@ -161,77 +152,54 @@ export default function PermissionPage({ daftarPermission, can }: PermissionProp
             </Card>
 
 
-            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>{selectedItem ? 'Edit Permission' : 'Tambah Permission'}</DialogTitle>
-                        <DialogDescription>Isi nama permission dan guard</DialogDescription>
-                    </DialogHeader>
+            <FormDialog
+                open={isFormOpen}
+                onOpenChange={setIsFormOpen}
+                title={selectedItem ? 'Edit Permission' : 'Tambah Permission'}
+                description="Isi nama permission dan guard"
+                onSubmit={handleSubmit}
+                processing={form.processing}
+                isEdit={Boolean(selectedItem)}
+            >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="name">Name</Label>
+                        <Input
+                            id="name"
+                            placeholder="Contoh: create master-data/users"
+                            value={form.data.name}
+                            onChange={(e) => form.setData('name', e.target.value)}
+                            className={form.errors.name ? 'border-destructive' : ''}
+                        />
+                        {form.errors.name && <p className="text-xs text-destructive">{form.errors.name}</p>}
+                    </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-4 py-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="name">Name</Label>
-                                <Input
-                                    id="name"
-                                    placeholder="Contoh: create master-data/users"
-                                    value={form.data.name}
-                                    onChange={(e) => form.setData('name', e.target.value)}
-                                    className={form.errors.name ? 'border-destructive' : ''}
-                                />
-                                {form.errors.name && <p className="text-xs text-destructive">{form.errors.name}</p>}
-                            </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="guard_name">Guard</Label>
+                        <Input
+                            id="guard_name"
+                            value={form.data.guard_name}
+                            onChange={(e) => form.setData('guard_name', e.target.value)}
+                            className={form.errors.guard_name ? 'border-destructive' : ''}
+                        />
+                        {form.errors.guard_name && <p className="text-xs text-destructive">{form.errors.guard_name}</p>}
+                    </div>
+                </div>
+            </FormDialog>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="guard_name">Guard</Label>
-                                <Input
-                                    id="guard_name"
-                                    value={form.data.guard_name}
-                                    onChange={(e) => form.setData('guard_name', e.target.value)}
-                                    className={form.errors.guard_name ? 'border-destructive' : ''}
-                                />
-                                {form.errors.guard_name && <p className="text-xs text-destructive">{form.errors.guard_name}</p>}
-                            </div>
-                        </div>
-
-                        <DialogFooter className="pt-2">
-                            <Button type="button" variant="outline" onClick={() => setIsFormOpen(false)}>
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Menyimpan...
-                                    </>
-                                ) : selectedItem ? (
-                                    'Simpan Perubahan'
-                                ) : (
-                                    'Tambah'
-                                )}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            <AlertDialog open={Boolean(itemToDelete)} onOpenChange={(open) => !open && setItemToDelete(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Hapus Permission?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Apakah Anda yakin ingin menghapus permission{' '}
-                            <span className="font-semibold text-foreground">{itemToDelete?.name}</span>?
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Batal</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                            Hapus
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDeleteDialog
+                open={Boolean(itemToDelete)}
+                onOpenChange={(open) => !open && setItemToDelete(null)}
+                title="Hapus Permission?"
+                description={
+                    <>
+                        Apakah Anda yakin ingin menghapus permission{' '}
+                        <span className="font-semibold text-foreground">{itemToDelete?.name}</span>?
+                    </>
+                }
+                onConfirm={handleDelete}
+                confirmLabel="Hapus"
+            />
         </AuthenticatedLayout>
     );
 }

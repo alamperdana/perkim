@@ -44,8 +44,15 @@ class MenuSeeder extends Seeder
         $this->attachMenuPermission($mm, ['read'], null);
 
         $sm = $mm->subMenus()->create(['name' => 'User', 'url' => $mm->url . '/users', 'category' => $mm->category]);
-        $this->attachMenuPermission($sm, null, null);
+        $this->attachMenuPermission($sm, ['create', 'read', 'update', 'delete'], null);
         $sm = $mm->subMenus()->create(['name' => 'Tahun Anggaran', 'url' => $mm->url . '/tahun', 'category' => $mm->category]);
-        $this->attachMenuPermission($sm, null, null);
+        $this->attachMenuPermission($sm, ['create', 'read', 'update', 'delete'], null);
+
+        $mm = Menu::firstOrCreate(['url' => 'panel'], ['name' => 'KWH Meter PJU', 'category' => 'INFRASTRUKTUR', 'icon' => 'utility-pole']);
+        $this->attachMenuPermission($mm, ['create', 'read', 'update', 'delete'], null);
+        
+        $mm = Menu::firstOrCreate(['url' => 'lpju'], ['name' => 'LPJU Jalan', 'category' => 'INFRASTRUKTUR', 'icon' => 'lightbulb']);
+        $this->attachMenuPermission($mm, ['create', 'read', 'update', 'delete'], null);
+    
     }
 }

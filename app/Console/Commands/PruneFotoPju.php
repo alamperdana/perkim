@@ -30,7 +30,7 @@ class PruneFotoPju extends Command
                     $layanan->hapus($foto);
                     $terhapus++;
                 }
-            });
+            }, 'id');
 
         $this->info("Foto yang dihapus: {$terhapus} (dibuat sebelum {$batas->toDateString()}).");
 

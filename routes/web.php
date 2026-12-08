@@ -15,6 +15,9 @@ use App\Http\Controllers\Konfigurasi\AksesUserController;
 use App\Http\Controllers\Konfigurasi\LogActivityController;
 use App\Http\Controllers\Konfigurasi\PermissionController;
 use App\Http\Controllers\Konfigurasi\PengaturanController;
+use App\Http\Controllers\Pju\FotoPerbaikanController;
+use App\Http\Controllers\Pju\PjuTitikController;
+use App\Http\Controllers\Pju\PjuPanelController;
 
 /*
 |--------------------------------------------------------------------------
@@ -46,11 +49,16 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    Route::get('pju/foto/{pjuFoto}', [FotoPerbaikanController::class, 'tampilkan'])->name('pju.foto.tampilkan');
+
+    Route::resource('lpju', PjuTitikController::class);
+    Route::resource('panel', PjuPanelController::class)->except(['create', 'show', 'edit']);
+
     Route::group(['prefix' => 'konfigurasi', 'as' => 'konfigurasi.'], function () {
         Route::get('pengaturan', [PengaturanController::class, 'edit'])->name('pengaturan.edit');
         Route::put('pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
         Route::put('menu/sort', [MenuController::class, 'sort'])->name('menu.sort');
-        Route::resource('menu', MenuController::class);
+        Route::resource('menu', MenuController::class)->except(['create', 'show', 'edit']);
         Route::resource('roles', RoleController::class)->except(['create', 'show', 'edit']);
         Route::resource('permissions', PermissionController::class)->except(['create', 'show', 'edit']);
         Route::get('akses-role', [AksesRoleController::class, 'index'])->name('akses-role.index');

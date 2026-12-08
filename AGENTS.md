@@ -1,3 +1,16 @@
+## Standar Halaman Index dan Form (React)
+
+Semua halaman CRUD baru atau yang diubah wajib mengikuti pola ini:
+
+- Gunakan `AuthenticatedLayout` dengan `title`, `description`, dan `headerAction` (tombol tambah).
+- Index: tabel di dalam `Card`, kolom pertama `No`, kolom `Aksi` rata kanan (`text-right w-28 pr-4`), tombol edit dan hapus berupa ikon `size="icon"`.
+- Form tambah/edit: pakai `FormDialog` dari `@/components/crud/form-dialog`.
+- Konfirmasi hapus: pakai `ConfirmDeleteDialog` dari `@/components/crud/confirm-delete-dialog`.
+- Controller: `Inertia::render('<folder>/<halaman>', [...])` untuk index, dan `redirect()->with('success', ...)` untuk store, update, dan destroy.
+
+Halaman acuan: `resources/js/pages/master-data/users.tsx` (beserta controller `app/Http/Controllers/MasterData/UserController.php`). Setiap form tambah/edit dan halaman index baru di project ini wajib mengikuti pola users, termasuk struktur dialog, konfirmasi hapus, dan kolom Aksi. Jika ada perbedaan dengan halaman lain, pola users yang dipakai.
+
+
 <!-- antislop:start -->
 ## antislop
 For UI, copy, people, mobile layout, or code comments work, read these installed skill files directly (use these paths even if a same-named global skill exists):

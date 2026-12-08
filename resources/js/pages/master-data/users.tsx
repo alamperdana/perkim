@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Pencil, Trash2, Loader2, UserRound } from 'lucide-react';
+import { Plus, Pencil, Trash2, UserRound } from 'lucide-react';
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,17 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { FormDialog } from '@/components/crud/form-dialog';
+import { ConfirmDeleteDialog } from '@/components/crud/confirm-delete-dialog';
 
 interface UserItem {
     id: number;
@@ -242,16 +233,16 @@ export default function UsersPage({ daftarUser, daftarRole, can }: UsersProps) {
             </Card>
 
 
-            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                <DialogContent className="sm:max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>{selectedItem ? 'Edit User' : 'Tambah User'}</DialogTitle>
-                        <DialogDescription>
-                            {selectedItem ? 'Perbarui data user dan role-nya.' : 'Isi data user baru.'}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleSubmit} className="space-y-4">
+            <FormDialog
+                open={isFormOpen}
+                onOpenChange={setIsFormOpen}
+                title={selectedItem ? 'Edit User' : 'Tambah User'}
+                description={selectedItem ? 'Perbarui data user dan role-nya.' : 'Isi data user baru.'}
+                onSubmit={handleSubmit}
+                processing={form.processing}
+                isEdit={Boolean(selectedItem)}
+                size="sm:max-w-2xl"
+            >
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label htmlFor="name">Name</Label>
@@ -335,44 +326,21 @@ export default function UsersPage({ daftarUser, daftarRole, can }: UsersProps) {
                             </div>
                         )}
 
-                        <DialogFooter className="pt-2">
-                            <Button type="button" variant="outline" onClick={() => setIsFormOpen(false)}>
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Menyimpan...
-                                    </>
-                                ) : selectedItem ? (
-                                    'Simpan Perubahan'
-                                ) : (
-                                    'Tambah'
-                                )}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            </FormDialog>
 
-            <AlertDialog open={Boolean(itemToDelete)} onOpenChange={(open) => !open && setItemToDelete(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Hapus User?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Apakah Anda yakin ingin menghapus user{' '}
-                            <span className="font-semibold text-foreground">{itemToDelete?.name}</span>?
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Batal</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                            Hapus
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDeleteDialog
+                open={Boolean(itemToDelete)}
+                onOpenChange={(open) => !open && setItemToDelete(null)}
+                title="Hapus User?"
+                description={
+                    <>
+                        Apakah Anda yakin ingin menghapus user{' '}
+                        <span className="font-semibold text-foreground">{itemToDelete?.name}</span>?
+                    </>
+                }
+                onConfirm={handleDelete}
+                confirmLabel="Hapus"
+            />
         </AuthenticatedLayout>
     );
 }

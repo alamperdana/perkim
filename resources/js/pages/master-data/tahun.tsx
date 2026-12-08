@@ -21,24 +21,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { FormDialog } from '@/components/crud/form-dialog';
+import { ConfirmDeleteDialog } from '@/components/crud/confirm-delete-dialog';
 
 interface TahunItem {
     id: number;
@@ -215,86 +199,46 @@ export default function TahunPage({ daftarTahun, currentYear }: TahunProps) {
             </div>
 
             {/* Dialog Form Tambah / Edit */}
-            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>
-                            {selectedItem ? 'Edit Tahun Anggaran' : 'Tambah Tahun Anggaran'}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Masukkan 4 digit tahun anggaran (contoh: 2026)
-                        </DialogDescription>
-                    </DialogHeader>
+            <FormDialog
+                open={isFormOpen}
+                onOpenChange={setIsFormOpen}
+                title={selectedItem ? 'Edit Tahun Anggaran' : 'Tambah Tahun Anggaran'}
+                description="Masukkan 4 digit tahun anggaran (contoh: 2026)"
+                onSubmit={handleSubmit}
+                processing={form.processing}
+                isEdit={Boolean(selectedItem)}
+            >
+                <div className="space-y-2">
+                    <Label htmlFor="tahun">Tahun Anggaran</Label>
+                    <Input
+                        id="tahun"
+                        type="number"
+                        placeholder="Contoh: 2026"
+                        value={form.data.tahun}
+                        onChange={(e) => form.setData('tahun', e.target.value)}
+                        className={form.errors.tahun ? 'border-destructive' : ''}
+                        autoFocus
+                    />
+                    {form.errors.tahun && (
+                        <p className="text-xs text-destructive">{form.errors.tahun}</p>
+                    )}
+                </div>
+            </FormDialog>
 
-                    <form onSubmit={handleSubmit} className="space-y-4 py-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="tahun">Tahun Anggaran</Label>
-                            <Input
-                                id="tahun"
-                                type="number"
-                                placeholder="Contoh: 2026"
-                                value={form.data.tahun}
-                                onChange={(e) => form.setData('tahun', e.target.value)}
-                                className={form.errors.tahun ? 'border-destructive' : ''}
-                                autoFocus
-                            />
-                            {form.errors.tahun && (
-                                <p className="text-xs text-destructive">{form.errors.tahun}</p>
-                            )}
-                        </div>
-
-                        <DialogFooter className="pt-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setIsFormOpen(false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Menyimpan...
-                                    </>
-                                ) : selectedItem ? (
-                                    'Simpan Perubahan'
-                                ) : (
-                                    'Tambah'
-                                )}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            {/* Alert Dialog Konfirmasi Hapus */}
-            <AlertDialog
+            <ConfirmDeleteDialog
                 open={Boolean(itemToDelete)}
                 onOpenChange={(open) => !open && setItemToDelete(null)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Hapus Tahun Anggaran?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Apakah Anda yakin ingin memindahkan tahun anggaran{' '}
-                            <span className="font-semibold text-foreground">
-                                {itemToDelete?.tahun}
-                            </span>{' '}
-                            ke arsip? Data dapat dipulihkan kembali dari menu arsip.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Batal</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={handleDelete}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        >
-                            Hapus
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title="Hapus Tahun Anggaran?"
+                description={
+                    <>
+                        Apakah Anda yakin ingin memindahkan tahun anggaran{' '}
+                        <span className="font-semibold text-foreground">{itemToDelete?.tahun}</span>{' '}
+                        ke arsip? Data dapat dipulihkan kembali dari menu arsip.
+                    </>
+                }
+                onConfirm={handleDelete}
+                confirmLabel="Hapus"
+            />
         </AuthenticatedLayout>
     );
 }

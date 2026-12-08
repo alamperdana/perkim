@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Permission;
 use App\Models\PjuFoto;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Pju\FotoPerbaikanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,8 +12,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\ImageManager;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
+use Intervention\Image\ImageManager;
 use Tests\TestCase;
 
 class FotoPerbaikanPjuTest extends TestCase
@@ -40,7 +42,7 @@ class FotoPerbaikanPjuTest extends TestCase
 
     private function layanan(): FotoPerbaikanService
     {
-        return new FotoPerbaikanService(new ImageManager(new ImagickDriver()));
+        return new FotoPerbaikanService(new ImageManager(new ImagickDriver));
     }
 
     /**
@@ -49,26 +51,26 @@ class FotoPerbaikanPjuTest extends TestCase
      */
     private function segmenExifGps(): string
     {
-        $tiff = 'II' . pack('v', 42) . pack('V', 8);
+        $tiff = 'II'.pack('v', 42).pack('V', 8);
 
         $gpsOffset = 8 + 2 + 12 + 4;
         $tiff .= pack('v', 1)
-            . pack('v', 0x8825) . pack('v', 4) . pack('V', 1) . pack('V', $gpsOffset)
-            . pack('V', 0);
+            .pack('v', 0x8825).pack('v', 4).pack('V', 1).pack('V', $gpsOffset)
+            .pack('V', 0);
 
         $latOffset = $gpsOffset + 2 + 12 * 2 + 4;
         $tiff .= pack('v', 2)
-            . pack('v', 0x0001) . pack('v', 2) . pack('V', 2) . "S\0\0\0"
-            . pack('v', 0x0002) . pack('v', 5) . pack('V', 3) . pack('V', $latOffset)
-            . pack('V', 0);
+            .pack('v', 0x0001).pack('v', 2).pack('V', 2)."S\0\0\0"
+            .pack('v', 0x0002).pack('v', 5).pack('V', 3).pack('V', $latOffset)
+            .pack('V', 0);
 
         foreach ([[1, 1], [2, 1], [3, 1]] as [$n, $d]) {
-            $tiff .= pack('V', $n) . pack('V', $d);
+            $tiff .= pack('V', $n).pack('V', $d);
         }
 
-        $app1 = "Exif\0\0" . $tiff;
+        $app1 = "Exif\0\0".$tiff;
 
-        return "\xFF\xE1" . pack('n', strlen($app1) + 2) . $app1;
+        return "\xFF\xE1".pack('n', strlen($app1) + 2).$app1;
     }
 
     /**
@@ -76,16 +78,16 @@ class FotoPerbaikanPjuTest extends TestCase
      */
     private function fotoJpegDenganGps(int $lebar = 3000, int $tinggi = 2000): UploadedFile
     {
-        $path = tempnam(sys_get_temp_dir(), 'foto') . '.jpg';
+        $path = tempnam(sys_get_temp_dir(), 'foto').'.jpg';
 
-        $gambar = new \Imagick();
+        $gambar = new \Imagick;
         $gambar->newImage($lebar, $tinggi, new \ImagickPixel('steelblue'));
         $gambar->setImageFormat('jpeg');
         $isi = $gambar->getImageBlob();
         $gambar->clear();
 
         // Sisipkan segmen EXIF setelah marker SOI (FFD8).
-        file_put_contents($path, substr($isi, 0, 2) . $this->segmenExifGps() . substr($isi, 2));
+        file_put_contents($path, substr($isi, 0, 2).$this->segmenExifGps().substr($isi, 2));
 
         return new UploadedFile($path, 'tiang.jpg', 'image/jpeg', null, true);
     }
@@ -95,7 +97,7 @@ class FotoPerbaikanPjuTest extends TestCase
      */
     private function gpsTerbaca(string $isi): bool
     {
-        $path = tempnam(sys_get_temp_dir(), 'exif') . '.jpg';
+        $path = tempnam(sys_get_temp_dir(), 'exif').'.jpg';
         file_put_contents($path, $isi);
         $data = @exif_read_data($path);
 
@@ -134,8 +136,8 @@ class FotoPerbaikanPjuTest extends TestCase
 
     public function test_foto_heic_dikompres_menjadi_webp(): void
     {
-        $path = tempnam(sys_get_temp_dir(), 'heic') . '.heic';
-        $gambar = new \Imagick();
+        $path = tempnam(sys_get_temp_dir(), 'heic').'.heic';
+        $gambar = new \Imagick;
         $gambar->newImage(3000, 2000, new \ImagickPixel('teal'));
         $gambar->setImageFormat('heic');
         $gambar->writeImage($path);
@@ -180,6 +182,47 @@ class FotoPerbaikanPjuTest extends TestCase
 
         Storage::disk('local')->assertMissing($foto->path);
         $this->assertDatabaseMissing('pju_foto', ['id' => $foto->id]);
+    }
+
+    public function test_foto_melebihi_batas_ukuran_ditolak(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'besar');
+        file_put_contents($path, str_repeat('a', FotoPerbaikanService::UKURAN_MAKSIMAL_KB * 1024 + 1));
+        $berkas = new UploadedFile($path, 'besar.jpg', 'image/jpeg', null, true);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('melebihi batas');
+        $this->layanan()->simpan($berkas, $this->perbaikanId(), 'sebelum_perbaikan', null);
+    }
+
+    public function test_hapus_membersihkan_direktori_bulan_dan_tahun_yang_kosong(): void
+    {
+        $foto = $this->layanan()->simpan($this->fotoJpegDenganGps(800, 600), $this->perbaikanId(), 'sesudah_perbaikan', null);
+        $direktori = dirname($foto->path);
+
+        $this->layanan()->hapus($foto);
+
+        Storage::disk('local')->assertMissing($foto->path);
+        Storage::disk('local')->assertMissing($direktori);
+        Storage::disk('local')->assertExists(FotoPerbaikanService::DIREKTORI);
+    }
+
+    public function test_foto_hanya_bisa_dilihat_pengguna_berizin(): void
+    {
+        $foto = $this->layanan()->simpan($this->fotoJpegDenganGps(800, 600), $this->perbaikanId(), 'sesudah_perbaikan', null);
+        $url = '/pju/foto/'.$foto->id;
+
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+
+        $petugas = User::factory()->create();
+        $izin = Permission::firstOrCreate(['name' => 'read pju/foto', 'guard_name' => 'web']);
+        $peran = Role::firstOrCreate(['name' => 'petugas pju', 'guard_name' => 'web']);
+        $peran->givePermissionTo($izin);
+        $petugas->assignRole($peran);
+
+        $this->actingAs($petugas)->get($url)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'max-age=86400, private');
     }
 
     public function test_perintah_prune_menghapus_foto_lebih_dari_tiga_tahun(): void

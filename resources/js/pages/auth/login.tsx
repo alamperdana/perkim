@@ -13,13 +13,7 @@ import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { Combobox } from '@/components/ui/combobox';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { ThemeProvider } from '@/context/theme-provider';
 
@@ -126,27 +120,19 @@ export default function Login({ tahun, defaultTahun }: LoginProps) {
 
                                 <div className="space-y-2">
                                     <Label htmlFor="tahun">Tahun Anggaran</Label>
-                                    <Select
+                                    <Combobox
+                                        id="tahun"
                                         value={data.tahun}
                                         onValueChange={(val) => setData('tahun', val)}
-                                    >
-                                        <SelectTrigger
-                                            id="tahun"
-                                            className={errors.tahun ? 'border-destructive' : ''}
-                                        >
-                                            <SelectValue placeholder="Pilih Tahun Anggaran" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {tahun.map((item) => (
-                                                <SelectItem
-                                                    key={item.id}
-                                                    value={String(item.tahun)}
-                                                >
-                                                    Tahun Anggaran {item.tahun}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                        placeholder="Pilih Tahun Anggaran"
+                                        searchPlaceholder="Cari tahun..."
+                                        emptyText="Tahun anggaran tidak ditemukan."
+                                        options={tahun.map((item) => ({
+                                            value: String(item.tahun),
+                                            label: `Tahun Anggaran ${item.tahun}`,
+                                        }))}
+                                        className={errors.tahun ? 'border-destructive' : ''}
+                                    />
                                     {errors.tahun && (
                                         <p className="text-xs font-medium text-destructive">
                                             {errors.tahun}

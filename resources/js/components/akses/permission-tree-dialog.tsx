@@ -13,13 +13,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { Combobox } from '@/components/ui/combobox';
 
 export interface PermissionItem {
     id: number;
@@ -127,18 +121,14 @@ export function PermissionTreeDialog({
                 <div className="grid gap-4">
                     <div className="space-y-1.5">
                         <Label>{copyLabel}</Label>
-                        <Select value={copyValue} onValueChange={handleCopy}>
-                            <SelectTrigger>
-                                <SelectValue placeholder={copyPlaceholder} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {copyOptions.map((o) => (
-                                    <SelectItem key={o.id} value={String(o.id)}>
-                                        {o.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <Combobox
+                            value={copyValue}
+                            onValueChange={handleCopy}
+                            placeholder={copyPlaceholder}
+                            searchPlaceholder="Cari..."
+                            emptyText="Data tidak ditemukan."
+                            options={copyOptions.map((o) => ({ value: String(o.id), label: o.name }))}
+                        />
                     </div>
 
                     <div className="space-y-1.5">

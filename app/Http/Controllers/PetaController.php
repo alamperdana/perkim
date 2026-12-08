@@ -28,6 +28,7 @@ class PetaController extends Controller
             ->map(fn (PetaWilayah $w) => [
                 'type' => 'Feature',
                 'properties' => [
+                    'id' => $w->id,
                     'level' => $w->level,
                     'NAMOBJ' => $w->nama,
                     'KDCPUM' => $w->kode_kecamatan,

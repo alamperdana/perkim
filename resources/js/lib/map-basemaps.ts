@@ -8,6 +8,8 @@ export interface BasemapConfig {
     url: string;
     attribution: string;
     maxZoom: number;
+    // Zoom tertinggi yang punya tile di server. Di atas itu, Leaflet memperbesar tile terakhir.
+    maxNativeZoom?: number;
     enabled: boolean;
 }
 
@@ -18,6 +20,7 @@ export const BASEMAPS: Record<BasemapId, BasemapConfig> = {
         url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 21,
+        maxNativeZoom: 19,
         enabled: true,
     },
     rbi: {
@@ -70,6 +73,7 @@ export function urlThumbnail(config: BasemapConfig): string {
 export function buatLayerBasemap(config: BasemapConfig): L.TileLayer {
     return L.tileLayer(config.url, {
         maxZoom: config.maxZoom,
+        maxNativeZoom: config.maxNativeZoom,
         attribution: config.attribution,
     });
 }

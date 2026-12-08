@@ -98,20 +98,6 @@ class MenuController extends Controller
         return redirect()->route('konfigurasi.menu.index')->with('success', 'Urutan menu berhasil diselaraskan.');
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create(Menu $menu)
-    {
-        $this->authorize('create konfigurasi/menu');
-
-        return view('pages.konfigurasi.menu-form', [
-            'action' => route('konfigurasi.menu.store'),
-            'data' => $menu,
-            'mainMenus' => $this->repository->getMainMenus()
-        ]);
-    }
-
     private function fillData(MenuRequest $request, Menu $menu)
     {
         $menu->fill($request->validated());
@@ -156,31 +142,6 @@ class MenuController extends Controller
         }
 
         return redirect()->route('konfigurasi.menu.index')->with('success', 'Menu berhasil ditambahkan.');
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(Menu $menu)
-    {
-        return view('pages.konfigurasi.menu-form', [
-            'data' => $menu,
-            'mainMenus' => $this->repository->getMainMenus()
-        ]);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Menu $menu)
-    {
-        $this->authorize('update konfigurasi/menu');
-
-        return view('pages.konfigurasi.menu-form', [
-            'action' => route('konfigurasi.menu.update', $menu->id),
-            'data' => $menu,
-            'mainMenus' => $this->repository->getMainMenus()
-        ]);
     }
 
     /**
