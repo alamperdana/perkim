@@ -11,6 +11,12 @@ Semua halaman CRUD baru atau yang diubah wajib mengikuti pola ini:
 Halaman acuan: `resources/js/pages/master-data/users.tsx` (beserta controller `app/Http/Controllers/MasterData/UserController.php`). Setiap form tambah/edit dan halaman index baru di project ini wajib mengikuti pola users, termasuk struktur dialog, konfirmasi hapus, dan kolom Aksi. Jika ada perbedaan dengan halaman lain, pola users yang dipakai.
 
 
+## Pelaporan Commit dan Push
+
+- Setiap kali commit dan push selesai, laporan penyelesaian wajib menyebut hash commit penuh dan pendek, nama branch, dan remote yang dituju (contoh: `bddc927` di `main`, `origin/main`).
+- Tujuannya agar jika ada perubahan, pengguna tahu harus kembali ke commit yang mana.
+- Jika push belum berhasil, laporkan hash commit lokal dan status push-nya. Jangan tulis bahwa push sudah selesai.
+
 <!-- antislop:start -->
 ## antislop
 For UI, copy, people, mobile layout, or code comments work, read these installed skill files directly (use these paths even if a same-named global skill exists):
