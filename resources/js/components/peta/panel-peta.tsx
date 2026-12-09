@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, EllipsisVertical, Expand, MapPin, Table2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Combobox } from "@/components/ui/combobox";
 import { BASEMAPS, BasemapId, urlThumbnail } from "@/lib/map-basemaps";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // Nilai sentinel untuk opsi "semua" di dropdown kecamatan dan kelurahan.
 // Dipakai untuk kembali ke tingkat wilayah di atasnya tanpa refresh.
@@ -162,6 +164,74 @@ export function PanelFilter({
     );
 }
 
+// Satu menu kategori infrastruktur di tab Infrastruktur. Menu baru cukup ditambah ke daftar ini.
+export interface MenuInfrastruktur {
+    id: string;
+    label: string;
+}
+
+interface PanelInfrastrukturProps {
+    menu: MenuInfrastruktur[];
+    // Menu yang titik tiganya sedang dibuka, sehingga tombol Zoom dan Tabel tampil.
+    menuTerbuka: string | null;
+    onMenuTerbuka: (id: string | null) => void;
+    // Menu yang tabelnya sedang tampil di bawahnya.
+    tabelAktif: string | null;
+    onTabelAktif: (id: string | null) => void;
+    onZoom: (id: string) => void;
+}
+
+// Daftar menu infrastruktur. Titik tiga membuka Zoom dan Tabel. Tabel tampil di bawah menu yang dipilih.
+export function PanelInfrastruktur({
+    menu,
+    menuTerbuka,
+    onMenuTerbuka,
+    tabelAktif,
+    onTabelAktif,
+    onZoom,
+}: PanelInfrastrukturProps) {
+    return (
+        <div className="flex flex-col gap-2">
+            {menu.map((item) => (
+                <div key={item.id} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                        <span className="flex-1 text-sm font-medium text-foreground">{item.label}</span>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => onMenuTerbuka(menuTerbuka === item.id ? null : item.id)}
+                            aria-label={`Aksi ${item.label}`}
+                            aria-expanded={menuTerbuka === item.id}
+                            title={`Aksi ${item.label}`}
+                        >
+                            <EllipsisVertical aria-hidden="true" />
+                        </Button>
+                    </div>
+                    {menuTerbuka === item.id && (
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button variant="outline" className="min-h-11" onClick={() => onZoom(item.id)}>
+                                <Expand aria-hidden="true" />
+                                Zoom
+                            </Button>
+                            <Button
+                                variant="outline"
+                                className="min-h-11"
+                                onClick={() => {
+                                    onTabelAktif(tabelAktif === item.id ? null : item.id);
+                                    onMenuTerbuka(null);
+                                }}
+                            >
+                                <Table2 aria-hidden="true" />
+                                Tabel
+                            </Button>
+                        </div>
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
 interface LayerPetaProps {
     basemap: BasemapId;
     onBasemap: (id: BasemapId) => void;
@@ -226,6 +296,8 @@ export function LayerPeta({ basemap, onBasemap, geser }: LayerPetaProps) {
 }
 
 interface PanelPetaProps extends PanelFilterProps {
+    // Isi tab Infrastruktur, disusun di halaman peta.
+    infrastruktur: ReactNode;
     terbuka: boolean;
     onTerbuka: (terbuka: boolean) => void;
     logo: ReactNode;
@@ -244,6 +316,7 @@ export function PanelPeta({
     nama,
     subjudul,
     tampilkanIdentitas = true,
+    infrastruktur,
     ...filter
 }: PanelPetaProps) {
     return (
@@ -265,7 +338,18 @@ export function PanelPeta({
                             <Separator />
                         </>
                     )}
-                    <PanelFilter {...filter} />
+                    <Tabs defaultValue="wilayah">
+                        <TabsList className="w-full">
+                            <TabsTrigger value="wilayah">Filter Wilayah</TabsTrigger>
+                            <TabsTrigger value="infrastruktur">Infrastruktur</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="wilayah" className="pt-2">
+                            <PanelFilter {...filter} />
+                        </TabsContent>
+                        <TabsContent value="infrastruktur" className="pt-2">
+                            {infrastruktur}
+                        </TabsContent>
+                    </Tabs>
                 </aside>
             )}
             <button

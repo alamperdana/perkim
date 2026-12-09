@@ -29,10 +29,19 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Header } from "@/components/layout/header";
 import {
     LayerPeta,
+    PanelInfrastruktur,
     PanelPeta,
     SEMUA_WILAYAH,
+    type MenuInfrastruktur,
 } from "@/components/peta/panel-peta";
+
+// Menu kategori infrastruktur. Menu baru cukup ditambah ke daftar ini.
+const MENU_INFRASTRUKTUR: MenuInfrastruktur[] = [
+    { id: "kwh", label: "KWH Meter PJU" },
+    { id: "lpju", label: "LPJU Jalan" },
+];
 import { buatIkonDotLpju, buatIkonPanelKwh } from "@/components/peta/ikon-lpju";
+import { ModalTabelTitik, type BarisTitikPeta } from "@/components/peta/modal-tabel-titik";
 import {
     Command,
     CommandGroup,
@@ -331,6 +340,8 @@ const BATAS_WAKTU_LOKASI = 15000;
 const AKURASI_RENDAH = 100;
 // Zoom saat peta berpindah ke lokasi perangkat. Dibatasi oleh zoom maksimum basemap aktif.
 const ZOOM_LOKASI = 18;
+// Zoom saat memfokuskan satu KWH atau PJU dari tabel atau menu Zoom.
+const ZOOM_TITIK = 20;
 // Zoom minimal untuk menampilkan garis jalan. Di bawah nilai ini, jalan ditandai dengan pin.
 const ZOOM_GARIS = 16;
 // Batas tunggu Photon. Setelah itu pencarian jalan dan tempat dihentikan, sedangkan kecamatan dan kelurahan lokal tetap jalan.
@@ -397,6 +408,9 @@ export default function PetaIndex() {
     const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
     // Panel kiri default-nya tertutup saat pertama kali dibuka.
     const [panelTerbuka, setPanelTerbuka] = useState(false);
+    // Menu infrastruktur: titik tiga yang terbuka, dan tabel yang tampil.
+    const [menuInfraTerbuka, setMenuInfraTerbuka] = useState<string | null>(null);
+    const [tabelInfraAktif, setTabelInfraAktif] = useState<string | null>(null);
     const [kabkota, setKabkota] = useState<string>("");
     const [kecamatan, setKecamatan] = useState<string>("");
     const [kelurahan, setKelurahan] = useState<string>("");
@@ -1157,6 +1171,42 @@ export default function PetaIndex() {
         });
     }, [opasitas]);
 
+    // Baris tabel dibentuk dari data titik yang sudah dimuat, tanpa permintaan baru.
+    const barisLpju: BarisTitikPeta[] = titikLpju.map((t) => ({
+        id: t.id,
+        nama: t.nama_pju ?? t.kode_pju,
+        kode: t.kode_pju,
+        status: t.status_lampu ?? t.kondisi ?? "-",
+        alamat: formatAlamat(t.nama_jalan ?? t.alamat_lokasi, t.rt, t.rw),
+        lat: t.lat,
+        lng: t.lng,
+    }));
+    const barisKwh: BarisTitikPeta[] = panelKwh.map((p) => ({
+        id: p.id,
+        nama: p.nama_panel ?? p.kode_panel,
+        kode: p.kode_panel,
+        status: LABEL_STATUS_PANEL[p.status_panel] ?? p.status_panel,
+        alamat: formatAlamat(p.alamat_lokasi, p.rt, p.rw),
+        lat: p.lat,
+        lng: p.lng,
+    }));
+
+    // Ikon lokasi: peta berpindah ke satu titik dengan zoom 20, lalu daftar ditutup.
+    const pindahKeTitik = (lat: number, lng: number) => {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+        map.setView([lat, lng], Math.min(ZOOM_TITIK, map.getMaxZoom()));
+    };
+
+    // Menu Zoom: peta memuat semua titik kategori itu.
+    const zoomKeInfrastruktur = (id: string) => {
+        const map = mapInstanceRef.current;
+        const baris = id === "kwh" ? barisKwh : barisLpju;
+        if (!map || baris.length === 0) return;
+        const batas = L.latLngBounds(baris.map((b) => [b.lat, b.lng] as L.LatLngTuple));
+        map.fitBounds(batas, { padding: [24, 24], maxZoom: ZOOM_TITIK });
+    };
+
     const daftarKabkota = data.kabkota.map((f) => f.properties.NAMOBJ);
     const daftarKecamatan = data.kecamatan
         .filter((f) => f.properties.WADMKK === kabkota)
@@ -1211,6 +1261,19 @@ export default function PetaIndex() {
             onOpasitasGaris={setOpasitasGaris}
             daftarKelurahan={daftarKelurahan}
             portalContainer={layarPenuh ? kontainerRef.current : null}
+            infrastruktur={
+                <PanelInfrastruktur
+                    menu={MENU_INFRASTRUKTUR}
+                    menuTerbuka={menuInfraTerbuka}
+                    onMenuTerbuka={setMenuInfraTerbuka}
+                    tabelAktif={tabelInfraAktif}
+                    onTabelAktif={setTabelInfraAktif}
+                    onZoom={(id) => {
+                        setMenuInfraTerbuka(null);
+                        zoomKeInfrastruktur(id);
+                    }}
+                />
+            }
         />
     );
 
@@ -1225,6 +1288,21 @@ export default function PetaIndex() {
                 className="absolute inset-0 outline-none focus-visible:outline-2 focus-visible:outline-ring [&_*]:!outline-none"
             />
             {filterPeta}
+            {tabelInfraAktif && (
+                <ModalTabelTitik
+                    terbuka={true}
+                    onTerbuka={(buka) => {
+                        if (!buka) setTabelInfraAktif(null);
+                    }}
+                    judul={tabelInfraAktif === "kwh" ? "Panel KWH" : "LPJU Jalan"}
+                    deskripsi="Menampilkan data titik dari layer infrastruktur"
+                    baris={tabelInfraAktif === "kwh" ? barisKwh : barisLpju}
+                    onLokasi={(b) => {
+                        setTabelInfraAktif(null);
+                        pindahKeTitik(b.lat, b.lng);
+                    }}
+                />
+            )}
             {/* Pencarian di tengah atas. Jalan dari Photon, kecamatan dari Photon lalu dicocokkan ke data lokal, dan kelurahan dari data lokal. Lebar dibatasi agar tidak menabrak grup login dan tema di kanan atas. */}
             <div
                 ref={kontainerCariRef}
