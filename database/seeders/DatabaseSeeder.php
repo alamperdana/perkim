@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             PetaWilayahSeeder::class, // Referensi peta Kota Jambi
             SettingSeeder::class, // Nilai awal menu Pengaturan
             RefPjuSeeder::class, // Referensi PJU (jenis lampu, tiang, status, kondisi, jalan)
+            PjuSeeder::class, // Contoh data panel dan titik PJU
         ]);
     }
 }

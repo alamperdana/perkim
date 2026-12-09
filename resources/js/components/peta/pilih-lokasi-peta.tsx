@@ -10,6 +10,8 @@ interface PilihLokasiPetaProps {
     lng: number | null;
     // Dipanggil saat pin digeser atau peta diklik. Pemanggil yang mengisi koordinat dan wilayah.
     onChange: (lat: number, lng: number) => void;
+    // Lokasi tersimpan sebelum diedit. Bila diisi, peta menandai titik lama dan garis ke pin saat ini.
+    lokasiLama?: { lat: number; lng: number } | null;
 }
 
 // Pusat Kota Jambi, dipakai bila koordinat belum diisi.
@@ -20,9 +22,14 @@ const BASEMAP_FORM = BASEMAPS["google-peta"];
 
 // Peta kecil untuk memilih koordinat. Pin tetap di tengah peta, yang digeser adalah peta.
 // Koordinat diambil dari pusat peta saat pergeseran atau zoom selesai.
-export function PilihLokasiPeta({ lat, lng, onChange }: PilihLokasiPetaProps) {
+export function PilihLokasiPeta({ lat, lng, onChange, lokasiLama }: PilihLokasiPetaProps) {
     const mapRef = useRef<HTMLDivElement>(null);
     const mapInstanceRef = useRef<L.Map | null>(null);
+    // Garis dari lokasi lama ke pusat peta. Diperbarui setiap peta digeser.
+    const garisLamaRef = useRef<L.Polyline | null>(null);
+    const penandaLamaRef = useRef<L.CircleMarker | null>(null);
+    const lokasiLamaRef = useRef(lokasiLama);
+    lokasiLamaRef.current = lokasiLama;
     // Callback disimpan di ref agar peta tidak dibuat ulang saat parent render.
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
@@ -76,6 +83,15 @@ export function PilihLokasiPeta({ lat, lng, onChange }: PilihLokasiPetaProps) {
         };
         map.on("moveend", kirimPusat);
 
+        // Garis lokasi lama ikut bergerak mengikuti pin selama peta digeser.
+        const gambarGarisLama = () => {
+            const garis = garisLamaRef.current;
+            const lama = lokasiLamaRef.current;
+            if (!garis || !lama) return;
+            garis.setLatLngs([L.latLng(lama.lat, lama.lng), map.getCenter()]);
+        };
+        map.on("move", gambarGarisLama);
+
         mapInstanceRef.current = map;
         // Ukuran dialog bisa berubah setelah peta dibuat, jadi ukuran diperbarui sekali.
         const sisa = window.setTimeout(() => map.invalidateSize(), 200);
@@ -85,6 +101,32 @@ export function PilihLokasiPeta({ lat, lng, onChange }: PilihLokasiPetaProps) {
             mapInstanceRef.current = null;
         };
     }, []);
+
+    // Penanda dan garis lokasi lama digambar ulang saat data berubah. Lokasi lama tidak ikut bergerak.
+    useEffect(() => {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+        penandaLamaRef.current?.remove();
+        garisLamaRef.current?.remove();
+        penandaLamaRef.current = null;
+        garisLamaRef.current = null;
+        if (!lokasiLama) return;
+        const titikLama = L.latLng(lokasiLama.lat, lokasiLama.lng);
+        penandaLamaRef.current = L.circleMarker(titikLama, {
+            radius: 7,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: "#64748b",
+            fillOpacity: 1,
+        })
+            .bindTooltip("Lokasi sebelumnya")
+            .addTo(map);
+        garisLamaRef.current = L.polyline([titikLama, map.getCenter()], {
+            color: "#64748b",
+            weight: 2,
+            dashArray: "6 6",
+        }).addTo(map);
+    }, [lokasiLama?.lat, lokasiLama?.lng]);
 
     // Koordinat yang diisi dari luar (misalnya saat mengedit data) memindahkan peta ke posisi itu.
     useEffect(() => {
@@ -118,7 +160,15 @@ export function PilihLokasiPeta({ lat, lng, onChange }: PilihLokasiPetaProps) {
             </div>
             {/* Pin tetap di tengah. Ujung bawah ikon tepat di pusat peta. */}
             <div className="pointer-events-none absolute left-1/2 top-1/2 z-[400] -translate-x-1/2 -translate-y-full">
-                <svg width="32" height="42" viewBox="0 0 28 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                {/* viewBox dimulai dari -2 agar stroke tidak terpotong. Ujung pin (y=36) berada di tepi bawah SVG, dan x=14 di tengah. */}
+                <svg
+                    width="32"
+                    height="38"
+                    viewBox="-2 -2 32 38"
+                    className="block overflow-visible"
+                    xmlns="http://www.w3.org/2000/svg"
+                    aria-hidden="true"
+                >
                     <path
                         d="M14 0C6.27 0 0 6.27 0 14c0 9.8 14 22 14 22s14-12.2 14-22C28 6.27 21.73 0 14 0z"
                         fill="#dc2626"

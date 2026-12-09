@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\PetaWilayah;
+use App\Models\PjuPanel;
+use App\Models\PjuTitik;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,6 +45,83 @@ class PetaController extends Controller
             ->values();
 
         return response()->json($fitur);
+    }
+
+    // Panel KWH aktif untuk penanda di peta. Warna mengikuti status panel.
+    // Nomor meter dan ID pelanggan PLN sengaja tidak dikirim karena endpoint ini publik.
+    public function panel(): JsonResponse
+    {
+        $panel = PjuPanel::query()
+            ->where('is_aktif', true)
+            ->withCount(['titik as jumlah_titik' => fn ($q) => $q->where('is_aktif', true)])
+            ->get(['id', 'kode_panel', 'nama_panel', 'alamat_lokasi', 'rt', 'rw', 'daya_va', 'jenis_tarif', 'lat', 'lng', 'status_panel'])
+            ->map(fn (PjuPanel $p) => [
+                'id' => $p->id,
+                'kode_panel' => $p->kode_panel,
+                'nama_panel' => $p->nama_panel,
+                'alamat_lokasi' => $p->alamat_lokasi,
+                'rt' => $p->rt,
+                'rw' => $p->rw,
+                'daya_va' => $p->daya_va,
+                'jenis_tarif' => $p->jenis_tarif,
+                'jumlah_titik' => $p->jumlah_titik,
+                'lat' => $p->lat,
+                'lng' => $p->lng,
+                'status_panel' => $p->status_panel,
+            ])
+            ->values();
+
+        return response()->json($panel);
+    }
+
+    // Titik LPJU aktif untuk penanda di peta. Hanya field yang aman untuk publik yang dikirim.
+    public function lpju(): JsonResponse
+    {
+        $titik = PjuTitik::query()
+            ->where('is_aktif', true)
+            ->with([
+                'panel:id,kode_panel,nama_panel',
+                'jenisLampu:id,nama',
+                'jenisTiang:id,nama',
+                'kondisiFisik:id,nama',
+                'statusLampu:id,nama,warna_marker_hex',
+            ])
+            ->get([
+                'id', 'kode_pju', 'nama_pju', 'kategori', 'panel_id', 'sumber_daya', 'lat', 'lng',
+                'nama_jalan', 'alamat_lokasi', 'rt', 'rw', 'jenis_lampu_id', 'jenis_tiang_id',
+                'tinggi_tiang_m', 'jenis_lengan', 'jumlah_mata_lampu', 'daya_watt', 'tahun_pasang',
+                'status_lampu_id', 'kondisi_fisik_id', 'pemeriksaan_terakhir_at', 'perbaikan_terakhir_at',
+            ])
+            ->map(fn (PjuTitik $t) => [
+                'id' => $t->id,
+                'kode_pju' => $t->kode_pju,
+                'nama_pju' => $t->nama_pju,
+                'kategori' => $t->kategori,
+                'kode_panel' => $t->panel?->kode_panel,
+                'nama_panel' => $t->panel?->nama_panel,
+                'sumber_daya' => $t->sumber_daya,
+                'nama_jalan' => $t->nama_jalan,
+                'alamat_lokasi' => $t->alamat_lokasi,
+                'rt' => $t->rt,
+                'rw' => $t->rw,
+                'jenis_lampu' => $t->jenisLampu?->nama,
+                'jenis_tiang' => $t->jenisTiang?->nama,
+                'tinggi_tiang_m' => $t->tinggi_tiang_m,
+                'jenis_lengan' => $t->jenis_lengan,
+                'jumlah_mata_lampu' => $t->jumlah_mata_lampu,
+                'daya_watt' => $t->daya_watt,
+                'tahun_pasang' => $t->tahun_pasang,
+                'pemeriksaan_terakhir' => $t->pemeriksaan_terakhir_at?->toDateString(),
+                'perbaikan_terakhir' => $t->perbaikan_terakhir_at?->toDateString(),
+                'lat' => $t->lat,
+                'lng' => $t->lng,
+                'kondisi' => $t->kondisiFisik?->nama,
+                'status_lampu' => $t->statusLampu?->nama,
+                'warna' => $t->statusLampu?->warna_marker_hex,
+            ])
+            ->values();
+
+        return response()->json($titik);
     }
 
     // Mencari nama jalan di Kota Jambi lewat Overpass (OpenStreetMap). Hasil di-cache agar

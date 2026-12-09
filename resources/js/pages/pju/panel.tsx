@@ -100,6 +100,7 @@ export default function PanelPage({ daftarPanel, referensi, can }: PanelProps) {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="w-16 text-center">No</TableHead>
+                                    <TableHead>Nama Panel</TableHead>
                                     <TableHead>Kode Panel</TableHead>
                                     <TableHead>ID Pelanggan PLN</TableHead>
                                     <TableHead>Tarif</TableHead>
@@ -112,7 +113,7 @@ export default function PanelPage({ daftarPanel, referensi, can }: PanelProps) {
                             <TableBody>
                                 {daftarPanel.data.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                                        <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                                             Belum ada data panel.
                                         </TableCell>
                                     </TableRow>
@@ -122,7 +123,8 @@ export default function PanelPage({ daftarPanel, referensi, can }: PanelProps) {
                                             <TableCell className="text-center text-xs font-medium text-muted-foreground">
                                                 {(daftarPanel.from ?? 1) + index}
                                             </TableCell>
-                                            <TableCell className="text-sm font-semibold">{item.kode_panel}</TableCell>
+                                            <TableCell className="text-sm font-semibold">{item.nama_panel || '-'}</TableCell>
+                                            <TableCell>{item.kode_panel}</TableCell>
                                             <TableCell>{item.id_pelanggan_pln || '-'}</TableCell>
                                             <TableCell>
                                                 <Badge variant="outline" className="text-xs">

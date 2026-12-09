@@ -82,3 +82,31 @@
     height: 0;
   }
 }
+
+/* Isi popup peta berbentuk tabel dua kolom: label di kiri, nilai di kanan. */
+.popup-tabel {
+  margin-top: 0.5rem;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.popup-tabel th,
+.popup-tabel td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.popup-tabel th {
+  width: 40%;
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.popup-tabel tr:last-child th,
+.popup-tabel tr:last-child td {
+  border-bottom: none;
+}

@@ -83,7 +83,8 @@ class PjuTitikController extends Controller
     private function dataForm(PjuTitik $titik): array
     {
         return $titik->only([
-            'id', 'kode_pju', 'kategori', 'sumber_daya', 'panel_id', 'wilayah_id', 'nama_jalan',
+            'id', 'kode_pju', 'nama_pju', 'kategori', 'sumber_daya', 'panel_id', 'wilayah_id', 'nama_jalan',
+            'alamat_lokasi', 'rt', 'rw',
             'lat', 'lng', 'jenis_jalan_id', 'jenis_tiang_id', 'tinggi_tiang_m', 'jenis_lengan',
             'jenis_lampu_id', 'jumlah_mata_lampu', 'daya_watt', 'tahun_pasang', 'masa_garansi_bulan',
             'status_lampu_id', 'kondisi_fisik_id', 'is_aktif',
@@ -99,7 +100,11 @@ class PjuTitikController extends Controller
             ->values();
 
         return [
-            'panel' => $opsi(PjuPanel::query(), 'kode_panel'),
+            'panel' => PjuPanel::query()
+                ->orderBy('kode_panel')
+                ->get(['id', 'kode_panel', 'nama_panel'])
+                ->map(fn ($panel) => ['id' => $panel->id, 'nama' => $panel->kode_panel, 'nama_panel' => $panel->nama_panel])
+                ->values(),
             'wilayah' => $opsi(PetaWilayah::query(), 'nama'),
             'jenisJalan' => $opsi(RefJenisJalan::query(), 'nama'),
             'jenisTiang' => $opsi(RefJenisTiang::query(), 'nama'),

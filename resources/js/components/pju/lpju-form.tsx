@@ -1,20 +1,24 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { FormDialog } from '@/components/crud/form-dialog';
-import { InputField, KOSONG, ReferensiLpju, SelectField } from '@/components/pju/lpju-form-fields';
+import { InputField, KOSONG, LabelTeks, ReferensiLpju, SelectField } from '@/components/pju/lpju-form-fields';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { PilihLokasiPeta } from '@/components/peta/pilih-lokasi-peta';
 import { cariWilayahDariTitik, DataWilayah, HasilWilayah, muatDataWilayah } from '@/lib/peta-wilayah';
 
 export interface LpjuData {
     id: number;
     kode_pju: string;
+    nama_pju: string | null;
     kategori: string;
     sumber_daya: string;
     panel_id: number | null;
     wilayah_id: number | null;
     nama_jalan: string | null;
+    alamat_lokasi: string | null;
+    rt: string | null;
+    rw: string | null;
     lat: number;
     lng: number;
     jenis_jalan_id: number | null;
@@ -67,11 +71,15 @@ const kosongJadiNull = (value: string) => (value === KOSONG || value === '' ? nu
 
 const nilaiAwal = (data: LpjuData | null) => ({
     kode_pju: data?.kode_pju ?? '',
+    nama_pju: teks(data?.nama_pju),
     kategori: data?.kategori ?? 'jalan',
     sumber_daya: data?.sumber_daya ?? 'pln',
     panel_id: idSelect(data?.panel_id),
     wilayah_id: idSelect(data?.wilayah_id),
     nama_jalan: teks(data?.nama_jalan),
+    alamat_lokasi: teks(data?.alamat_lokasi),
+    rt: teks(data?.rt),
+    rw: teks(data?.rw),
     lat: teks(data?.lat),
     lng: teks(data?.lng),
     jenis_jalan_id: idSelect(data?.jenis_jalan_id),
@@ -163,7 +171,9 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
             jenis_lampu_id: kosongJadiNull(form.data.jenis_lampu_id),
             status_lampu_id: kosongJadiNull(form.data.status_lampu_id),
             kondisi_fisik_id: kosongJadiNull(form.data.kondisi_fisik_id),
-            nama_jalan: kosongJadiNull(form.data.nama_jalan),
+            alamat_lokasi: kosongJadiNull(form.data.alamat_lokasi),
+            rt: kosongJadiNull(form.data.rt),
+            rw: kosongJadiNull(form.data.rw),
             tinggi_tiang_m: kosongJadiNull(form.data.tinggi_tiang_m),
             daya_watt: kosongJadiNull(form.data.daya_watt),
             tahun_pasang: kosongJadiNull(form.data.tahun_pasang),
@@ -187,25 +197,33 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={isEdit ? 'Edit LPJU Jalan' : 'Tambah LPJU Jalan'}
+            title={isEdit ? 'Edit LPJU' : 'Tambah LPJU'}
             description="Isi data titik lampu penerangan jalan umum"
             onSubmit={handleSubmit}
             processing={form.processing}
             isEdit={isEdit}
-            size="sm:max-w-2xl"
+            size="sm:max-w-3xl"
         >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <InputField
                     id="kode_pju"
-                    label="Kode PJU"
+                    label="Kode PJU *"
                     placeholder="PJU-JBI-00123"
                     value={form.data.kode_pju}
                     onChange={(v) => form.setData('kode_pju', v)}
                     error={form.errors.kode_pju}
                 />
+                <InputField
+                    id="nama_pju"
+                    label="Nama PJU *"
+                    placeholder="PJU Simpang Sudirman"
+                    value={form.data.nama_pju}
+                    onChange={(v) => form.setData('nama_pju', v)}
+                    error={form.errors.nama_pju}
+                />
                 <SelectField
                     id="kategori"
-                    label="Kategori"
+                    label="Kategori *"
                     placeholder="Pilih kategori"
                     value={form.data.kategori}
                     onChange={(v) => form.setData('kategori', v)}
@@ -214,7 +232,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <SelectField
                     id="sumber_daya"
-                    label="Sumber Daya"
+                    label="Sumber Daya *"
                     placeholder="Pilih sumber daya"
                     value={form.data.sumber_daya}
                     onChange={(v) => form.setData('sumber_daya', v)}
@@ -223,35 +241,79 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <SelectField
                     id="panel_id"
-                    label="Panel"
+                    label="Panel *"
                     placeholder="Pilih panel"
                     value={form.data.panel_id}
                     onChange={(v) => form.setData('panel_id', v)}
                     options={[{ value: KOSONG, label: '-' }, ...opsiRef(referensi.panel)]}
                     error={form.errors.panel_id}
                 />
+                <div className="space-y-2">
+                    <LabelTeks htmlFor="nama_panel_terpilih" label="Nama Panel" />
+                    <Input
+                        id="nama_panel_terpilih"
+                        value={referensi.panel.find((p) => String(p.id) === form.data.panel_id)?.nama_panel ?? ''}
+                        readOnly
+                        placeholder="Otomatis dari panel yang dipilih"
+                    />
+                </div>
+                <div className="sm:col-span-2">
+                    <InputField
+                        id="nama_jalan"
+                        label="Nama Jalan *"
+                        placeholder="Jl. Jenderal Sudirman"
+                        value={form.data.nama_jalan}
+                        onChange={(v) => form.setData('nama_jalan', v)}
+                        error={form.errors.nama_jalan}
+                    />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                    <LabelTeks htmlFor="alamat_lokasi" label="Alamat Lokasi *" />
+                    <Textarea
+                        id="alamat_lokasi"
+                        rows={2}
+                        placeholder="Jl. Jenderal Sudirman No. 12"
+                        value={form.data.alamat_lokasi}
+                        onChange={(e) => form.setData('alamat_lokasi', e.target.value)}
+                        className={`min-h-0 field-sizing-fixed ${form.errors.alamat_lokasi ? 'border-destructive' : ''}`}
+                    />
+                    {form.errors.alamat_lokasi && <p className="text-xs text-destructive">{form.errors.alamat_lokasi}</p>}
+                </div>
                 <InputField
-                    id="nama_jalan"
-                    label="Nama Jalan"
-                    placeholder="Jl. Jenderal Sudirman"
-                    value={form.data.nama_jalan}
-                    onChange={(v) => form.setData('nama_jalan', v)}
-                    error={form.errors.nama_jalan}
+                    id="rt"
+                    label="RT *"
+                    placeholder="001"
+                    inputMode="numeric"
+                    maxLength={3}
+                    value={form.data.rt}
+                    onChange={(v) => form.setData('rt', v.replace(/\D/g, ''))}
+                    error={form.errors.rt}
+                />
+                <InputField
+                    id="rw"
+                    label="RW *"
+                    placeholder="005"
+                    inputMode="numeric"
+                    maxLength={3}
+                    value={form.data.rw}
+                    onChange={(v) => form.setData('rw', v.replace(/\D/g, ''))}
+                    error={form.errors.rw}
                 />
                 <div className="space-y-2 sm:col-span-2">
-                    <Label>Lokasi PJU</Label>
+                    <LabelTeks label="Lokasi PJU *" />
                     <PilihLokasiPeta
                         lat={form.data.lat === '' ? null : Number(form.data.lat)}
                         lng={form.data.lng === '' ? null : Number(form.data.lng)}
                         onChange={pilihTitik}
+                        lokasiLama={isEdit && data ? { lat: data.lat, lng: data.lng } : null}
                     />
-                    <p className="text-xs text-muted-foreground">Geser peta sampai pin berada di lokasi yang diinginkan. Koordinat dan wilayah terisi otomatis.</p>
+                    <p className="text-xs text-muted-foreground">Geser peta sampai pin berada di lokasi yang diinginkan. Koordinat dan wilayah terisi otomatis.{isEdit && ' Titik abu-abu adalah lokasi sebelum diubah.'}</p>
                     {pesanLokasi && <p className="text-xs text-destructive">{pesanLokasi}</p>}
                     {gagalMuatWilayah && <p className="text-xs text-destructive">Data wilayah gagal dimuat. Wilayah tidak bisa dicari otomatis.</p>}
                 </div>
                 <InputField
                     id="lat"
-                    label="Latitude"
+                    label="Latitude *"
                     placeholder="-1.6101229"
                     value={form.data.lat}
                     onChange={(v) => form.setData('lat', v)}
@@ -259,24 +321,24 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <InputField
                     id="lng"
-                    label="Longitude"
+                    label="Longitude *"
                     placeholder="103.6131203"
                     value={form.data.lng}
                     onChange={(v) => form.setData('lng', v)}
                     error={form.errors.lng}
                 />
                 <div className="space-y-2">
-                    <Label>Kecamatan</Label>
+                    <LabelTeks label="Kecamatan *" />
                     <Input value={wilayahTerpilih?.kecamatan ?? ''} readOnly placeholder="Otomatis dari peta" />
                 </div>
                 <div className="space-y-2">
-                    <Label>Kelurahan</Label>
+                    <LabelTeks label="Kelurahan *" />
                     <Input value={wilayahTerpilih?.kelurahan ?? ''} readOnly placeholder="Otomatis dari peta" />
                 </div>
                 {form.errors.wilayah_id && <p className="text-xs text-destructive sm:col-span-2">{form.errors.wilayah_id}</p>}
                 <SelectField
                     id="jenis_jalan_id"
-                    label="Jenis Jalan"
+                    label="Jenis Jalan *"
                     placeholder="Pilih jenis jalan"
                     value={form.data.jenis_jalan_id}
                     onChange={(v) => form.setData('jenis_jalan_id', v)}
@@ -285,7 +347,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <SelectField
                     id="jenis_tiang_id"
-                    label="Jenis Tiang"
+                    label="Jenis Tiang *"
                     placeholder="Pilih jenis tiang"
                     value={form.data.jenis_tiang_id}
                     onChange={(v) => form.setData('jenis_tiang_id', v)}
@@ -294,7 +356,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <InputField
                     id="tinggi_tiang_m"
-                    label="Tinggi Tiang (m)"
+                    label="Tinggi Tiang (m) *"
                     placeholder="9.0"
                     value={form.data.tinggi_tiang_m}
                     onChange={(v) => form.setData('tinggi_tiang_m', v)}
@@ -302,7 +364,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <SelectField
                     id="jenis_lengan"
-                    label="Jenis Lengan"
+                    label="Jenis Lengan *"
                     placeholder="Pilih jenis lengan"
                     value={form.data.jenis_lengan}
                     onChange={(v) => form.setData('jenis_lengan', v)}
@@ -311,7 +373,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <SelectField
                     id="jenis_lampu_id"
-                    label="Jenis Lampu"
+                    label="Jenis Lampu *"
                     placeholder="Pilih jenis lampu"
                     value={form.data.jenis_lampu_id}
                     onChange={(v) => form.setData('jenis_lampu_id', v)}
@@ -320,7 +382,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <InputField
                     id="jumlah_mata_lampu"
-                    label="Jumlah Mata Lampu"
+                    label="Jumlah Mata Lampu *"
                     placeholder="1"
                     type="number"
                     value={form.data.jumlah_mata_lampu}
@@ -329,7 +391,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <InputField
                     id="daya_watt"
-                    label="Daya (Watt)"
+                    label="Daya (Watt) *"
                     placeholder="90"
                     type="number"
                     value={form.data.daya_watt}
@@ -338,7 +400,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <InputField
                     id="tahun_pasang"
-                    label="Tahun Pasang"
+                    label="Tahun Pasang *"
                     placeholder="2024"
                     type="number"
                     value={form.data.tahun_pasang}
@@ -347,7 +409,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <InputField
                     id="masa_garansi_bulan"
-                    label="Masa Garansi (bulan)"
+                    label="Masa Garansi (bulan) *"
                     placeholder="36"
                     type="number"
                     value={form.data.masa_garansi_bulan}
@@ -356,7 +418,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <SelectField
                     id="status_lampu_id"
-                    label="Status Lampu"
+                    label="Status Lampu *"
                     placeholder="Pilih status lampu"
                     value={form.data.status_lampu_id}
                     onChange={(v) => form.setData('status_lampu_id', v)}
@@ -365,7 +427,7 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                 />
                 <SelectField
                     id="kondisi_fisik_id"
-                    label="Kondisi Fisik"
+                    label="Kondisi Fisik *"
                     placeholder="Pilih kondisi fisik"
                     value={form.data.kondisi_fisik_id}
                     onChange={(v) => form.setData('kondisi_fisik_id', v)}

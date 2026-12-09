@@ -81,8 +81,8 @@ class PjuPanelController extends Controller
     private function dataForm(PjuPanel $panel): array
     {
         return $panel->only([
-            'id', 'kode_panel', 'id_pelanggan_pln', 'nomor_meter', 'daya_va', 'jenis_tarif',
-            'lat', 'lng', 'wilayah_id', 'alamat_lokasi', 'status_panel', 'is_aktif',
+            'id', 'kode_panel', 'nama_panel', 'id_pelanggan_pln', 'nomor_meter', 'daya_va', 'jenis_tarif',
+            'lat', 'lng', 'wilayah_id', 'alamat_lokasi', 'rt', 'rw', 'status_panel', 'is_aktif',
         ]);
     }
 }

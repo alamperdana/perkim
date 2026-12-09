@@ -32,6 +32,7 @@ import {
     PanelPeta,
     SEMUA_WILAYAH,
 } from "@/components/peta/panel-peta";
+import { buatIkonDotLpju, buatIkonPanelKwh } from "@/components/peta/ikon-lpju";
 import {
     Command,
     CommandGroup,
@@ -66,6 +67,108 @@ interface DataPeta {
 }
 
 const KOSONG: DataPeta = { kabkota: [], kecamatan: [], kelurahan: [] };
+
+// Teks dari server dimasukkan ke HTML popup, jadi karakter khusus perlu di-escape.
+const escapeHtml = (teks: string): string =>
+    teks
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+// Titik LPJU dari endpoint peta.lpju.
+interface TitikLpju {
+    id: number;
+    kode_pju: string;
+    nama_pju: string | null;
+    kategori: string;
+    kode_panel: string | null;
+    nama_panel: string | null;
+    sumber_daya: string;
+    nama_jalan: string | null;
+    alamat_lokasi: string | null;
+    rt: string | null;
+    rw: string | null;
+    jenis_lampu: string | null;
+    jenis_tiang: string | null;
+    tinggi_tiang_m: number | null;
+    jenis_lengan: string | null;
+    jumlah_mata_lampu: number;
+    daya_watt: number | null;
+    tahun_pasang: number | null;
+    pemeriksaan_terakhir: string | null;
+    perbaikan_terakhir: string | null;
+    lat: number;
+    lng: number;
+    kondisi: string | null;
+    status_lampu: string | null;
+    warna: string | null;
+}
+
+// Panel KWH dari endpoint peta.panel.
+interface PanelKwh {
+    id: number;
+    kode_panel: string;
+    nama_panel: string | null;
+    alamat_lokasi: string | null;
+    rt: string | null;
+    rw: string | null;
+    daya_va: number | null;
+    jenis_tarif: string;
+    jumlah_titik: number;
+    lat: number;
+    lng: number;
+    status_panel: string;
+}
+
+// Label tampilan untuk nilai enum, sama dengan form PJU.
+const LABEL_KATEGORI: Record<string, string> = {
+    jalan: "Jalan",
+    pemukiman: "Pemukiman",
+};
+
+const LABEL_SUMBER_DAYA: Record<string, string> = {
+    pln: "PLN",
+    solar_cell: "Solar Cell",
+    hybrid: "Hybrid",
+};
+
+const LABEL_JENIS_TARIF: Record<string, string> = {
+    meterisasi: "Meterisasi",
+    abodemen: "Abodemen",
+    non_pln: "Non PLN",
+};
+
+const LABEL_JENIS_LENGAN: Record<string, string> = {
+    single: "Single",
+    double: "Double",
+    triple: "Triple",
+    sorot: "Sorot",
+};
+
+// Menggabungkan alamat, RT, dan RW menjadi satu baris. Bagian yang kosong dilewati.
+const formatAlamat = (alamat: string | null, rt: string | null, rw: string | null): string => {
+    const bagianRtRw = [rt ? `RT ${rt}` : null, rw ? `RW ${rw}` : null].filter(Boolean).join(" / ");
+    return [alamat, bagianRtRw].filter(Boolean).join(", ") || "-";
+};
+
+// Isi sel popup. Nilai kosong tampil sebagai "-".
+const nilaiPopup = (nilai: string | number | null | undefined): string =>
+    escapeHtml(nilai === null || nilai === undefined || nilai === "" ? "-" : String(nilai));
+
+// Popup ditampilkan sebagai tabel dua kolom: label di kiri, nilai di kanan.
+// Baris dengan label kosong dilewati agar tabel tidak menampilkan baris kosong.
+const tabelPopup = (baris: [string, string | number | null | undefined][]): string =>
+    `<table class="popup-tabel"><tbody>${baris
+        .map(([label, nilai]) => `<tr><th>${escapeHtml(label)}</th><td>${nilaiPopup(nilai)}</td></tr>`)
+        .join("")}</tbody></table>`;
+
+const LABEL_STATUS_PANEL: Record<string, string> = {
+    normal: "Normal",
+    gangguan: "Gangguan",
+    rusak: "Rusak",
+};
 
 // Uji titik dalam poligon (ray casting) untuk satu ring koordinat [lng, lat].
 function ringMengandungTitik(
@@ -283,6 +386,12 @@ export default function PetaIndex() {
     const [lintangPeta, setLintangPeta] = useState<number>(-1.6);
 
     const [data, setData] = useState<DataPeta>(KOSONG);
+    // Titik LPJU aktif, ditampilkan sebagai penanda di peta.
+    const [titikLpju, setTitikLpju] = useState<TitikLpju[]>([]);
+    const lpjuLayerRef = useRef<L.LayerGroup | null>(null);
+    // Panel KWH aktif, ditampilkan sebagai penanda kotak petir agar berbeda dari dot PJU.
+    const [panelKwh, setPanelKwh] = useState<PanelKwh[]>([]);
+    const panelLayerRef = useRef<L.LayerGroup | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
@@ -343,6 +452,82 @@ export default function PetaIndex() {
     useEffect(() => {
         muatData();
     }, []);
+
+    // Titik LPJU diambil terpisah dari data wilayah. Kegagalan di sini tidak menghalangi peta.
+    useEffect(() => {
+        fetch(route("peta.lpju"), { headers: { Accept: "application/json" } })
+            .then((res) => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.json() as Promise<TitikLpju[]>;
+            })
+            .then((titik) => setTitikLpju(titik))
+            .catch(() => setTitikLpju([]));
+    }, []);
+
+    // Panel KWH diambil terpisah, sama seperti LPJU. Kegagalan tidak menghalangi peta.
+    useEffect(() => {
+        fetch(route("peta.panel"), { headers: { Accept: "application/json" } })
+            .then((res) => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.json() as Promise<PanelKwh[]>;
+            })
+            .then((panel) => setPanelKwh(panel))
+            .catch(() => setPanelKwh([]));
+    }, []);
+
+    // Penanda panel KWH digambar ulang saat data berubah.
+    useEffect(() => {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+        panelLayerRef.current?.remove();
+        const grup = L.layerGroup();
+        for (const p of panelKwh) {
+            L.marker([p.lat, p.lng], { icon: buatIkonPanelKwh(p.status_panel) })
+                .bindPopup(
+                    `<strong>${escapeHtml(p.nama_panel ?? p.kode_panel)}</strong>` +
+                        tabelPopup([
+                            ["Kode panel", p.kode_panel],
+                            ["Alamat", formatAlamat(p.alamat_lokasi, p.rt, p.rw)],
+                            ["Status panel", LABEL_STATUS_PANEL[p.status_panel] ?? p.status_panel],
+                            ["Jenis tarif", LABEL_JENIS_TARIF[p.jenis_tarif] ?? p.jenis_tarif],
+                            ["Daya", p.daya_va !== null ? `${p.daya_va} VA` : null],
+                            ["Jumlah titik PJU", p.jumlah_titik],
+                        ]),
+                )
+                .addTo(grup);
+        }
+        grup.addTo(map);
+        panelLayerRef.current = grup;
+    }, [panelKwh]);
+
+    // Penanda LPJU digambar ulang setiap data berubah. Layer lama dibersihkan dulu.
+    useEffect(() => {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+        lpjuLayerRef.current?.remove();
+        const grup = L.layerGroup();
+        for (const t of titikLpju) {
+            L.marker([t.lat, t.lng], { icon: buatIkonDotLpju(t.warna) })
+                .bindPopup(
+                    `<strong>${escapeHtml(t.nama_pju ?? t.kode_pju)}</strong>` +
+                        tabelPopup([
+                            ["Kode PJU", t.kode_pju],
+                            ["Panel", t.nama_panel ? `${t.nama_panel} (${t.kode_panel ?? "-"})` : t.kode_panel],
+                            ["Alamat", formatAlamat(t.alamat_lokasi ?? t.nama_jalan, t.rt, t.rw)],
+                            ["Kategori", LABEL_KATEGORI[t.kategori] ?? t.kategori],
+                            ["Sumber daya", LABEL_SUMBER_DAYA[t.sumber_daya] ?? t.sumber_daya],
+                            ["Status lampu", t.status_lampu],
+                            ["Kondisi", t.kondisi],
+                            ["Jenis lampu", t.jenis_lampu],
+                            ["Daya", t.daya_watt !== null ? `${t.daya_watt} W` : null],
+                            ["Tahun pasang", t.tahun_pasang],
+                        ]),
+                )
+                .addTo(grup);
+        }
+        grup.addTo(map);
+        lpjuLayerRef.current = grup;
+    }, [titikLpju]);
 
     useEffect(() => {
         const sinkron = () => {

@@ -20,7 +20,7 @@ interface FormDialogProps {
     processing: boolean;
     isEdit: boolean;
     submitLabel?: string;
-    size?: 'sm:max-w-md' | 'sm:max-w-xl' | 'sm:max-w-2xl';
+    size?: 'sm:max-w-md' | 'sm:max-w-xl' | 'sm:max-w-2xl' | 'sm:max-w-3xl';
     children: ReactNode;
 }
 

@@ -32,6 +32,8 @@ use App\Http\Controllers\Pju\PjuPanelController;
 
 Route::get('/', [PetaController::class, 'index'])->name('peta');
 Route::get('/peta/data', [PetaController::class, 'data'])->name('peta.data');
+Route::get('/peta/lpju', [PetaController::class, 'lpju'])->name('peta.lpju');
+Route::get('/peta/panel', [PetaController::class, 'panel'])->name('peta.panel');
 // Dibatasi per IP agar layanan Overpass dan Nominatim tidak dibanjiri permintaan.
 Route::get('/peta/cari-jalan', [PetaController::class, 'cariJalan'])->middleware('throttle:30,1')->name('peta.cari-jalan');
 Route::get('/peta/garis-jalan', [PetaController::class, 'garisJalan'])->middleware('throttle:60,1')->name('peta.garis-jalan');

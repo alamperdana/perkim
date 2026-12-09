@@ -5,9 +5,24 @@ import { Combobox } from '@/components/ui/combobox';
 export interface Opsi {
     id: number;
     nama: string;
+    nama_panel?: string | null;
 }
 
 export const KOSONG = '__kosong__';
+
+/** Tanda wajib diisi, ditampilkan merah di samping label. */
+export const Bintang = () => <span className="text-destructive">*</span>;
+
+/** Label dengan akhiran " *" otomatis diubah menjadi tanda Bintang merah. */
+export function LabelTeks({ htmlFor, label }: { htmlFor?: string; label: string }) {
+    const wajib = label.endsWith(' *');
+    return (
+        <Label htmlFor={htmlFor} className={wajib ? 'gap-0' : undefined}>
+            {wajib ? label.slice(0, -2) : label}
+            {wajib && <Bintang />}
+        </Label>
+    );
+}
 
 export interface ReferensiLpju {
     panel: Opsi[];
@@ -33,7 +48,7 @@ interface SelectOpsiProps {
 export function SelectField({ id, label, placeholder, value, onChange, options, error }: SelectOpsiProps) {
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>{label}</Label>
+            <LabelTeks htmlFor={id} label={label} />
             <Combobox
                 id={id}
                 value={value}
@@ -56,15 +71,19 @@ interface InputFieldProps {
     value: string;
     onChange: (value: string) => void;
     error?: string;
+    maxLength?: number;
+    inputMode?: 'numeric' | 'text';
 }
 
-export function InputField({ id, label, placeholder, type = 'text', value, onChange, error }: InputFieldProps) {
+export function InputField({ id, label, placeholder, type = 'text', value, onChange, error, maxLength, inputMode }: InputFieldProps) {
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>{label}</Label>
+            <LabelTeks htmlFor={id} label={label} />
             <Input
                 id={id}
                 type={type}
+                inputMode={inputMode}
+                maxLength={maxLength}
                 placeholder={placeholder}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}

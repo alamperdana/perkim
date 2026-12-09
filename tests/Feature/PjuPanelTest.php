@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PetaWilayah;
 use App\Models\PjuPanel;
 use App\Models\PjuTitik;
 use App\Models\Role;
@@ -38,15 +39,34 @@ class PjuPanelTest extends TestCase
     {
         return array_merge([
             'kode_panel' => 'PNL-JBI-0045',
+            'nama_panel' => 'Panel Walisongo',
             'id_pelanggan_pln' => '520012345678',
             'nomor_meter' => 'MTR-001',
             'daya_va' => 2200,
             'jenis_tarif' => 'meterisasi',
             'lat' => -1.6101229,
             'lng' => 103.6131203,
+            'wilayah_id' => $this->wilayah()->id,
+            'alamat_lokasi' => 'Jl. Walisongo No. 5',
+            'rt' => '001',
+            'rw' => '002',
             'status_panel' => 'normal',
             'is_aktif' => true,
         ], $override);
+    }
+
+    private function wilayah(): PetaWilayah
+    {
+        return PetaWilayah::firstOrCreate(
+            ['nama' => 'Kelurahan Walisongo', 'level' => 'kelurahan'],
+            [
+                'nama_kabkota' => 'Kota Jambi',
+                'nama_kecamatan' => 'Jambi Selatan',
+                'lat' => -1.6,
+                'lng' => 103.6,
+                'geometry' => ['type' => 'MultiPolygon', 'coordinates' => []],
+            ],
+        );
     }
 
     public function test_halaman_panel_dapat_dibuka(): void
@@ -126,6 +146,36 @@ class PjuPanelTest extends TestCase
         $this->actingAs($this->superAdmin())
             ->post('/panel', $this->payload(['jenis_tarif' => 'gratis']))
             ->assertSessionHasErrors(['jenis_tarif']);
+    }
+
+    public function test_field_wajib_panel_menampilkan_pesan_saat_kosong(): void
+    {
+        $wajib = [
+            'kode_panel', 'nama_panel', 'id_pelanggan_pln', 'nomor_meter', 'daya_va',
+            'jenis_tarif', 'lat', 'lng', 'wilayah_id', 'alamat_lokasi', 'rt', 'rw', 'status_panel',
+        ];
+
+        $kosong = array_fill_keys($wajib, '');
+
+        $this->actingAs($this->superAdmin())
+            ->post('/panel', $kosong)
+            ->assertSessionHasErrors($wajib)
+            ->assertSessionHasErrors(['id_pelanggan_pln' => 'ID pelanggan PLN wajib diisi.']);
+    }
+
+    public function test_panel_tersimpan_dengan_semua_field_terisi(): void
+    {
+        $this->actingAs($this->superAdmin())
+            ->post('/panel', $this->payload([
+                'nama_panel' => 'Panel Walisongo',
+                'alamat_lokasi' => 'Jl. Walisongo No. 5',
+                'rt' => '001',
+                'rw' => '002',
+            ]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/panel');
+
+        $this->assertDatabaseHas('pju_panel', ['kode_panel' => 'PNL-JBI-0045', 'rt' => '001', 'rw' => '002']);
     }
 
     public function test_hapus_panel_soft_delete(): void
