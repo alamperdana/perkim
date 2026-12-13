@@ -67,6 +67,8 @@ class MenuSeeder extends Seeder
         
         $mm = Menu::firstOrCreate(['url' => 'lpju'], ['name' => 'LPJU Jalan', 'category' => 'INFRASTRUKTUR', 'icon' => 'lightbulb']);
         $this->attachMenuPermission($mm, ['create', 'read', 'update', 'delete'], null);
-    
+        
+        $mm = Menu::firstOrCreate(['url' => 'perbaikan'], ['name' => 'Perbaikan PJU', 'category' => 'INFRASTRUKTUR', 'icon' => 'wrench']);
+        $this->attachMenuPermission($mm, ['create', 'read', 'update', 'delete'], null);
     }
 }

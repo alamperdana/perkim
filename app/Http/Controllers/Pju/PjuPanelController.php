@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Pju;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pju\FotoAsetRequest;
 use App\Http\Requests\Pju\PjuPanelRequest;
 use App\Models\PetaWilayah;
 use App\Models\PjuPanel;
+use App\Services\Pju\FotoPerbaikanService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -40,13 +42,15 @@ class PjuPanelController extends Controller
         ]);
     }
 
-    public function store(PjuPanelRequest $request)
+    public function store(PjuPanelRequest $request, FotoAsetRequest $fotoRequest, FotoPerbaikanService $foto)
     {
         $this->authorize('create panel');
 
         $panel = new PjuPanel;
         $panel->fill($this->dataTersimpan($request));
         $panel->save();
+
+        $foto->simpanAset($fotoRequest->file('foto', []), 'aset_panel', null, $panel->id, auth()->id());
 
         return redirect()->route('panel.index')->with('success', 'Data panel berhasil ditambahkan.');
     }

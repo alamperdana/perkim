@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PetaWilayah;
+use App\Models\PjuFoto;
 use App\Models\PjuPanel;
 use App\Models\PjuTitik;
 use App\Models\RefJenisJalan;
@@ -14,7 +15,9 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PjuTitikTest extends TestCase
@@ -169,6 +172,53 @@ class PjuTitikTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('pju_titik', ['kode_pju' => 'PJU-JBI-00123']);
+    }
+
+    public function test_tambah_lpju_menyimpan_foto_aset(): void
+    {
+        Storage::fake('local');
+
+        $this->actingAs($this->superAdmin())
+            ->post('/lpju', $this->payload([
+                'foto' => [UploadedFile::fake()->image('tiang.jpg', 800, 600)],
+            ]))
+            ->assertRedirect('/lpju')
+            ->assertSessionHasNoErrors();
+
+        $titik = PjuTitik::where('kode_pju', 'PJU-JBI-00123')->firstOrFail();
+        $foto = PjuFoto::where('titik_id', $titik->id)->firstOrFail();
+
+        $this->assertSame('aset_lampu', $foto->kategori_foto);
+        $this->assertNull($foto->panel_id);
+        $this->assertSame('image/webp', $foto->mime_type);
+        Storage::disk('local')->assertExists($foto->path);
+    }
+
+    public function test_foto_lpju_dibatasi_lima_berkas(): void
+    {
+        Storage::fake('local');
+
+        $berkas = [];
+
+        for ($i = 1; $i <= 6; $i++) {
+            $berkas[] = UploadedFile::fake()->image("tiang-{$i}.jpg", 400, 300);
+        }
+
+        $this->actingAs($this->superAdmin())
+            ->post('/lpju', $this->payload(['foto' => $berkas]))
+            ->assertSessionHasErrors(['foto' => 'Maksimal 5 foto per data.']);
+
+        $this->assertDatabaseMissing('pju_titik', ['kode_pju' => 'PJU-JBI-00123']);
+    }
+
+    public function test_tambah_lpju_tanpa_foto_tetap_tersimpan(): void
+    {
+        $this->actingAs($this->superAdmin())
+            ->post('/lpju', $this->payload())
+            ->assertRedirect('/lpju')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(0, PjuFoto::count());
     }
 
     public function test_kode_pju_harus_unik(): void

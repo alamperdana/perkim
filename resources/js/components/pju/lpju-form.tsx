@@ -4,6 +4,7 @@ import { FormDialog } from '@/components/crud/form-dialog';
 import { InputField, KOSONG, LabelTeks, ReferensiLpju, SelectField } from '@/components/pju/lpju-form-fields';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { FotoAsetField } from '@/components/pju/foto-aset-field';
 import { PilihLokasiPeta } from '@/components/peta/pilih-lokasi-peta';
 import { cariWilayahDariTitik, DataWilayah, HasilWilayah, muatDataWilayah } from '@/lib/peta-wilayah';
 
@@ -93,6 +94,7 @@ const nilaiAwal = (data: LpjuData | null) => ({
     masa_garansi_bulan: teks(data?.masa_garansi_bulan),
     status_lampu_id: idSelect(data?.status_lampu_id),
     kondisi_fisik_id: idSelect(data?.kondisi_fisik_id),
+    foto: [] as File[],
 });
 
 type FormState = ReturnType<typeof nilaiAwal>;
@@ -434,6 +436,15 @@ export function LpjuFormDialog({ open, onOpenChange, data, referensi }: LpjuForm
                     options={[{ value: KOSONG, label: '-' }, ...opsiRef(referensi.kondisiFisik)]}
                     error={form.errors.kondisi_fisik_id}
                 />
+                {!isEdit && (
+                    <FotoAsetField
+                        id="foto"
+                        label="Foto Tiang Lampu"
+                        berkas={form.data.foto}
+                        onChange={(berkas) => form.setData('foto', berkas)}
+                        errors={form.errors}
+                    />
+                )}
             </div>
         </FormDialog>
     );

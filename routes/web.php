@@ -16,8 +16,14 @@ use App\Http\Controllers\Konfigurasi\LogActivityController;
 use App\Http\Controllers\Konfigurasi\PermissionController;
 use App\Http\Controllers\Konfigurasi\PengaturanController;
 use App\Http\Controllers\Pju\FotoPerbaikanController;
+use App\Http\Controllers\Pju\PjuPerbaikanController;
 use App\Http\Controllers\Pju\PjuTitikController;
 use App\Http\Controllers\Pju\PjuPanelController;
+use App\Http\Controllers\Referensi\JenisJalanController;
+use App\Http\Controllers\Referensi\JenisLampuController;
+use App\Http\Controllers\Referensi\JenisTiangController;
+use App\Http\Controllers\Referensi\KondisiPjuController;
+use App\Http\Controllers\Referensi\StatusPjuController;
 
 /*
 |--------------------------------------------------------------------------
@@ -54,7 +60,16 @@ Route::middleware('auth')->group(function () {
     Route::get('pju/foto/{pjuFoto}', [FotoPerbaikanController::class, 'tampilkan'])->name('pju.foto.tampilkan');
 
     Route::resource('lpju', PjuTitikController::class);
+    Route::resource('perbaikan', PjuPerbaikanController::class)->except(['create', 'show', 'edit']);
     Route::resource('panel', PjuPanelController::class)->except(['create', 'show', 'edit']);
+
+    Route::group(['prefix' => 'referensi', 'as' => 'referensi.'], function () {
+        Route::resource('jenis-jalan', JenisJalanController::class)->except(['create', 'show', 'edit'])->parameters(['jenis-jalan' => 'item']);
+        Route::resource('jenis-lampu', JenisLampuController::class)->except(['create', 'show', 'edit'])->parameters(['jenis-lampu' => 'item']);
+        Route::resource('jenis-tiang', JenisTiangController::class)->except(['create', 'show', 'edit'])->parameters(['jenis-tiang' => 'item']);
+        Route::resource('kondisi-pju', KondisiPjuController::class)->except(['create', 'show', 'edit'])->parameters(['kondisi-pju' => 'item']);
+        Route::resource('status-pju', StatusPjuController::class)->except(['create', 'show', 'edit'])->parameters(['status-pju' => 'item']);
+    });
 
     Route::group(['prefix' => 'konfigurasi', 'as' => 'konfigurasi.'], function () {
         Route::get('pengaturan', [PengaturanController::class, 'edit'])->name('pengaturan.edit');

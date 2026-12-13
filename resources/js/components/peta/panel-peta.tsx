@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, EllipsisVertical, Expand, MapPin, Table2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, EllipsisVertical, MapPin, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Combobox } from "@/components/ui/combobox";
@@ -172,30 +173,48 @@ export interface MenuInfrastruktur {
 
 interface PanelInfrastrukturProps {
     menu: MenuInfrastruktur[];
-    // Menu yang titik tiganya sedang dibuka, sehingga tombol Zoom dan Tabel tampil.
+    // Menu yang icon-nya tampil di peta, diatur checkbox.
+    infraTampil: string[];
+    onInfraTampil: (id: string, tampil: boolean) => void;
+    // Menu yang titik tiganya sedang dibuka, sehingga tombol Tabel tampil.
     menuTerbuka: string | null;
     onMenuTerbuka: (id: string | null) => void;
-    // Menu yang tabelnya sedang tampil di bawahnya.
+    // Menu yang tabelnya sedang tampil.
     tabelAktif: string | null;
     onTabelAktif: (id: string | null) => void;
-    onZoom: (id: string) => void;
 }
 
-// Daftar menu infrastruktur. Titik tiga membuka Zoom dan Tabel. Tabel tampil di bawah menu yang dipilih.
+// Tiap menu adalah satu kelompok: baris checkbox dan nama, lalu tombol Tabel selebar kelompok.
 export function PanelInfrastruktur({
     menu,
+    infraTampil,
+    onInfraTampil,
     menuTerbuka,
     onMenuTerbuka,
     tabelAktif,
     onTabelAktif,
-    onZoom,
 }: PanelInfrastrukturProps) {
     return (
         <div className="flex flex-col gap-2">
             {menu.map((item) => (
-                <div key={item.id} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
-                        <span className="flex-1 text-sm font-medium text-foreground">{item.label}</span>
+                <div
+                    key={item.id}
+                    className="flex flex-col gap-2 rounded-md border p-2"
+                >
+                    <div className="flex items-center gap-3">
+                        <Checkbox
+                            id={`infra-${item.id}`}
+                            checked={infraTampil.includes(item.id)}
+                            onCheckedChange={(centang) =>
+                                onInfraTampil(item.id, centang === true)
+                            }
+                        />
+                        <Label
+                            htmlFor={`infra-${item.id}`}
+                            className="flex-1 cursor-pointer text-sm font-medium text-foreground"
+                        >
+                            {item.label}
+                        </Label>
                         <Button
                             variant="ghost"
                             size="icon"
@@ -208,23 +227,17 @@ export function PanelInfrastruktur({
                         </Button>
                     </div>
                     {menuTerbuka === item.id && (
-                        <div className="grid grid-cols-2 gap-2">
-                            <Button variant="outline" className="min-h-11" onClick={() => onZoom(item.id)}>
-                                <Expand aria-hidden="true" />
-                                Zoom
-                            </Button>
-                            <Button
-                                variant="outline"
-                                className="min-h-11"
-                                onClick={() => {
-                                    onTabelAktif(tabelAktif === item.id ? null : item.id);
-                                    onMenuTerbuka(null);
-                                }}
-                            >
-                                <Table2 aria-hidden="true" />
-                                Tabel
-                            </Button>
-                        </div>
+                        <Button
+                            variant="outline"
+                            className="min-h-11 w-full"
+                            onClick={() => {
+                                onTabelAktif(tabelAktif === item.id ? null : item.id);
+                                onMenuTerbuka(null);
+                            }}
+                        >
+                            <Table2 aria-hidden="true" />
+                            Tabel
+                        </Button>
                     )}
                 </div>
             ))}
@@ -338,16 +351,16 @@ export function PanelPeta({
                             <Separator />
                         </>
                     )}
-                    <Tabs defaultValue="wilayah">
+                    <Tabs defaultValue="infrastruktur">
                         <TabsList className="w-full">
-                            <TabsTrigger value="wilayah">Filter Wilayah</TabsTrigger>
                             <TabsTrigger value="infrastruktur">Infrastruktur</TabsTrigger>
+                            <TabsTrigger value="wilayah">Filter Wilayah</TabsTrigger>
                         </TabsList>
-                        <TabsContent value="wilayah" className="pt-2">
-                            <PanelFilter {...filter} />
-                        </TabsContent>
                         <TabsContent value="infrastruktur" className="pt-2">
                             {infrastruktur}
+                        </TabsContent>
+                        <TabsContent value="wilayah" className="pt-2">
+                            <PanelFilter {...filter} />
                         </TabsContent>
                     </Tabs>
                 </aside>

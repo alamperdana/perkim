@@ -10,7 +10,6 @@ use App\Services\Pju\FotoPerbaikanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\ImageManager;
@@ -25,19 +24,20 @@ class FotoPerbaikanPjuTest extends TestCase
         parent::setUp();
 
         Storage::fake(FotoPerbaikanService::DISK);
-
-        // Tabel pju_perbaikan belum dibuat. Tes hanya membutuhkan id yang valid untuk foreign key tersimulasi.
-        if (! Schema::hasTable('pju_perbaikan')) {
-            Schema::create('pju_perbaikan', function ($table) {
-                $table->id();
-                $table->timestamps();
-            });
-        }
     }
 
     private function perbaikanId(): int
     {
-        return DB::table('pju_perbaikan')->insertGetId(['created_at' => now(), 'updated_at' => now()]);
+        return DB::table('pju_perbaikan')->insertGetId([
+            'tanggal_perbaikan' => now(),
+            'teknisi_id' => User::factory()->create()->id,
+            'jenis_tindakan' => 'ganti_lampu',
+            'jumlah_unit' => 1,
+            'sumber_stok' => 'gudang_dinas',
+            'status_pasca_perbaikan' => 'menyala_normal',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function layanan(): FotoPerbaikanService

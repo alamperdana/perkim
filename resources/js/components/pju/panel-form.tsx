@@ -4,6 +4,7 @@ import { FormDialog } from '@/components/crud/form-dialog';
 import { InputField, KOSONG, LabelTeks, Opsi, SelectField } from '@/components/pju/lpju-form-fields';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { FotoAsetField } from '@/components/pju/foto-aset-field';
 import { PilihLokasiPeta } from '@/components/peta/pilih-lokasi-peta';
 import { cariWilayahDariTitik, DataWilayah, HasilWilayah, muatDataWilayah } from '@/lib/peta-wilayah';
 
@@ -72,6 +73,7 @@ const nilaiAwal = (data: PanelData | null) => ({
     rt: teks(data?.rt),
     rw: teks(data?.rw),
     status_panel: data?.status_panel ?? 'normal',
+    foto: [] as File[],
 });
 
 type FormState = ReturnType<typeof nilaiAwal>;
@@ -282,6 +284,15 @@ export function PanelFormDialog({ open, onOpenChange, data, referensi }: PanelFo
                     />
                     {form.errors.alamat_lokasi && <p className="text-xs text-destructive">{form.errors.alamat_lokasi}</p>}
                 </div>
+                {!isEdit && (
+                    <FotoAsetField
+                        id="foto"
+                        label="Foto Panel"
+                        berkas={form.data.foto}
+                        onChange={(berkas) => form.setData('foto', berkas)}
+                        errors={form.errors}
+                    />
+                )}
                 <InputField
                     id="rt"
                     label="RT *"

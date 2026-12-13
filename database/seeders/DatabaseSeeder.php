@@ -23,6 +23,9 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class, // Nilai awal menu Pengaturan
             RefPjuSeeder::class, // Referensi PJU (jenis lampu, tiang, status, kondisi, jalan)
             PjuSeeder::class, // Contoh data panel dan titik PJU
+            PerbaikanPjuSeeder::class, // Menu dan permission riwayat perbaikan PJU
+            PjuPerbaikanSeeder::class, // Contoh riwayat perbaikan PJU
+            PjuFotoSeeder::class, // Contoh foto riwayat perbaikan PJU
         ]);
     }
 }

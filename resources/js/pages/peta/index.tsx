@@ -41,7 +41,10 @@ const MENU_INFRASTRUKTUR: MenuInfrastruktur[] = [
     { id: "lpju", label: "LPJU Jalan" },
 ];
 import { buatIkonDotLpju, buatIkonPanelKwh } from "@/components/peta/ikon-lpju";
-import { ModalTabelTitik, type BarisTitikPeta } from "@/components/peta/modal-tabel-titik";
+import {
+    ModalTabelTitik,
+    type BarisTitikPeta,
+} from "@/components/peta/modal-tabel-titik";
 import {
     Command,
     CommandGroup,
@@ -157,20 +160,35 @@ const LABEL_JENIS_LENGAN: Record<string, string> = {
 };
 
 // Menggabungkan alamat, RT, dan RW menjadi satu baris. Bagian yang kosong dilewati.
-const formatAlamat = (alamat: string | null, rt: string | null, rw: string | null): string => {
-    const bagianRtRw = [rt ? `RT ${rt}` : null, rw ? `RW ${rw}` : null].filter(Boolean).join(" / ");
+const formatAlamat = (
+    alamat: string | null,
+    rt: string | null,
+    rw: string | null,
+): string => {
+    const bagianRtRw = [rt ? `RT ${rt}` : null, rw ? `RW ${rw}` : null]
+        .filter(Boolean)
+        .join(" / ");
     return [alamat, bagianRtRw].filter(Boolean).join(", ") || "-";
 };
 
 // Isi sel popup. Nilai kosong tampil sebagai "-".
 const nilaiPopup = (nilai: string | number | null | undefined): string =>
-    escapeHtml(nilai === null || nilai === undefined || nilai === "" ? "-" : String(nilai));
+    escapeHtml(
+        nilai === null || nilai === undefined || nilai === ""
+            ? "-"
+            : String(nilai),
+    );
 
 // Popup ditampilkan sebagai tabel dua kolom: label di kiri, nilai di kanan.
 // Baris dengan label kosong dilewati agar tabel tidak menampilkan baris kosong.
-const tabelPopup = (baris: [string, string | number | null | undefined][]): string =>
+const tabelPopup = (
+    baris: [string, string | number | null | undefined][],
+): string =>
     `<table class="popup-tabel"><tbody>${baris
-        .map(([label, nilai]) => `<tr><th>${escapeHtml(label)}</th><td>${nilaiPopup(nilai)}</td></tr>`)
+        .map(
+            ([label, nilai]) =>
+                `<tr><th>${escapeHtml(label)}</th><td>${nilaiPopup(nilai)}</td></tr>`,
+        )
         .join("")}</tbody></table>`;
 
 const LABEL_STATUS_PANEL: Record<string, string> = {
@@ -340,7 +358,7 @@ const BATAS_WAKTU_LOKASI = 15000;
 const AKURASI_RENDAH = 100;
 // Zoom saat peta berpindah ke lokasi perangkat. Dibatasi oleh zoom maksimum basemap aktif.
 const ZOOM_LOKASI = 18;
-// Zoom saat memfokuskan satu KWH atau PJU dari tabel atau menu Zoom.
+// Zoom saat memfokuskan satu KWH atau PJU dari tabel.
 const ZOOM_TITIK = 20;
 // Zoom minimal untuk menampilkan garis jalan. Di bawah nilai ini, jalan ditandai dengan pin.
 const ZOOM_GARIS = 16;
@@ -408,7 +426,8 @@ export default function PetaIndex() {
     const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
     // Panel kiri default-nya tertutup saat pertama kali dibuka.
     const [panelTerbuka, setPanelTerbuka] = useState(false);
-    // Menu infrastruktur: titik tiga yang terbuka, dan tabel yang tampil.
+    // Menu infrastruktur: checkbox menentukan icon di peta, titik tiga membuka tombol Tabel.
+    const [infraTampil, setInfraTampil] = useState<string[]>([]);
     const [menuInfraTerbuka, setMenuInfraTerbuka] = useState<string | null>(null);
     const [tabelInfraAktif, setTabelInfraAktif] = useState<string | null>(null);
     const [kabkota, setKabkota] = useState<string>("");
@@ -501,18 +520,33 @@ export default function PetaIndex() {
                     `<strong>${escapeHtml(p.nama_panel ?? p.kode_panel)}</strong>` +
                         tabelPopup([
                             ["Kode panel", p.kode_panel],
-                            ["Alamat", formatAlamat(p.alamat_lokasi, p.rt, p.rw)],
-                            ["Status panel", LABEL_STATUS_PANEL[p.status_panel] ?? p.status_panel],
-                            ["Jenis tarif", LABEL_JENIS_TARIF[p.jenis_tarif] ?? p.jenis_tarif],
-                            ["Daya", p.daya_va !== null ? `${p.daya_va} VA` : null],
+                            [
+                                "Alamat",
+                                formatAlamat(p.alamat_lokasi, p.rt, p.rw),
+                            ],
+                            [
+                                "Status panel",
+                                LABEL_STATUS_PANEL[p.status_panel] ??
+                                    p.status_panel,
+                            ],
+                            [
+                                "Jenis tarif",
+                                LABEL_JENIS_TARIF[p.jenis_tarif] ??
+                                    p.jenis_tarif,
+                            ],
+                            [
+                                "Daya",
+                                p.daya_va !== null ? `${p.daya_va} VA` : null,
+                            ],
                             ["Jumlah titik PJU", p.jumlah_titik],
                         ]),
                 )
                 .addTo(grup);
         }
-        grup.addTo(map);
+        // Marker hanya tampil saat menu KWH dicentang.
+        if (infraTampil.includes("kwh")) grup.addTo(map);
         panelLayerRef.current = grup;
-    }, [panelKwh]);
+    }, [panelKwh, infraTampil]);
 
     // Penanda LPJU digambar ulang setiap data berubah. Layer lama dibersihkan dulu.
     useEffect(() => {
@@ -526,22 +560,47 @@ export default function PetaIndex() {
                     `<strong>${escapeHtml(t.nama_pju ?? t.kode_pju)}</strong>` +
                         tabelPopup([
                             ["Kode PJU", t.kode_pju],
-                            ["Panel", t.nama_panel ? `${t.nama_panel} (${t.kode_panel ?? "-"})` : t.kode_panel],
-                            ["Alamat", formatAlamat(t.alamat_lokasi ?? t.nama_jalan, t.rt, t.rw)],
-                            ["Kategori", LABEL_KATEGORI[t.kategori] ?? t.kategori],
-                            ["Sumber daya", LABEL_SUMBER_DAYA[t.sumber_daya] ?? t.sumber_daya],
+                            [
+                                "Panel",
+                                t.nama_panel
+                                    ? `${t.nama_panel} (${t.kode_panel ?? "-"})`
+                                    : t.kode_panel,
+                            ],
+                            [
+                                "Alamat",
+                                formatAlamat(
+                                    t.alamat_lokasi ?? t.nama_jalan,
+                                    t.rt,
+                                    t.rw,
+                                ),
+                            ],
+                            [
+                                "Kategori",
+                                LABEL_KATEGORI[t.kategori] ?? t.kategori,
+                            ],
+                            [
+                                "Sumber daya",
+                                LABEL_SUMBER_DAYA[t.sumber_daya] ??
+                                    t.sumber_daya,
+                            ],
                             ["Status lampu", t.status_lampu],
                             ["Kondisi", t.kondisi],
                             ["Jenis lampu", t.jenis_lampu],
-                            ["Daya", t.daya_watt !== null ? `${t.daya_watt} W` : null],
+                            [
+                                "Daya",
+                                t.daya_watt !== null
+                                    ? `${t.daya_watt} W`
+                                    : null,
+                            ],
                             ["Tahun pasang", t.tahun_pasang],
                         ]),
                 )
                 .addTo(grup);
         }
-        grup.addTo(map);
+        // Marker hanya tampil saat menu LPJU dicentang.
+        if (infraTampil.includes("lpju")) grup.addTo(map);
         lpjuLayerRef.current = grup;
-    }, [titikLpju]);
+    }, [titikLpju, infraTampil]);
 
     useEffect(() => {
         const sinkron = () => {
@@ -962,7 +1021,7 @@ export default function PetaIndex() {
             zoom: 10,
             scrollWheelZoom: false,
             smoothWheelZoom: true,
-            smoothSensitivity: 2,
+            smoothSensitivity: 5,
         });
         mapInstanceRef.current = map;
         map.on("zoomend", perbaruiTampilanJalan);
@@ -1198,15 +1257,6 @@ export default function PetaIndex() {
         map.setView([lat, lng], Math.min(ZOOM_TITIK, map.getMaxZoom()));
     };
 
-    // Menu Zoom: peta memuat semua titik kategori itu.
-    const zoomKeInfrastruktur = (id: string) => {
-        const map = mapInstanceRef.current;
-        const baris = id === "kwh" ? barisKwh : barisLpju;
-        if (!map || baris.length === 0) return;
-        const batas = L.latLngBounds(baris.map((b) => [b.lat, b.lng] as L.LatLngTuple));
-        map.fitBounds(batas, { padding: [24, 24], maxZoom: ZOOM_TITIK });
-    };
-
     const daftarKabkota = data.kabkota.map((f) => f.properties.NAMOBJ);
     const daftarKecamatan = data.kecamatan
         .filter((f) => f.properties.WADMKK === kabkota)
@@ -1264,14 +1314,18 @@ export default function PetaIndex() {
             infrastruktur={
                 <PanelInfrastruktur
                     menu={MENU_INFRASTRUKTUR}
+                    infraTampil={infraTampil}
+                    onInfraTampil={(id, tampil) =>
+                        setInfraTampil((daftar) =>
+                            tampil
+                                ? [...daftar.filter((x) => x !== id), id]
+                                : daftar.filter((x) => x !== id),
+                        )
+                    }
                     menuTerbuka={menuInfraTerbuka}
                     onMenuTerbuka={setMenuInfraTerbuka}
                     tabelAktif={tabelInfraAktif}
                     onTabelAktif={setTabelInfraAktif}
-                    onZoom={(id) => {
-                        setMenuInfraTerbuka(null);
-                        zoomKeInfrastruktur(id);
-                    }}
                 />
             }
         />
@@ -1294,7 +1348,9 @@ export default function PetaIndex() {
                     onTerbuka={(buka) => {
                         if (!buka) setTabelInfraAktif(null);
                     }}
-                    judul={tabelInfraAktif === "kwh" ? "Panel KWH" : "LPJU Jalan"}
+                    judul={
+                        tabelInfraAktif === "kwh" ? "Panel KWH" : "LPJU Jalan"
+                    }
                     deskripsi="Menampilkan data titik dari layer infrastruktur"
                     baris={tabelInfraAktif === "kwh" ? barisKwh : barisLpju}
                     onLokasi={(b) => {

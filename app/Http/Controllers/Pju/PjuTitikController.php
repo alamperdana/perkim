@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pju;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pju\FotoAsetRequest;
 use App\Http\Requests\Pju\PjuTitikRequest;
 use App\Models\PetaWilayah;
 use App\Models\PjuPanel;
@@ -12,6 +13,7 @@ use App\Models\RefJenisLampu;
 use App\Models\RefJenisTiang;
 use App\Models\RefKondisi;
 use App\Models\RefStatusLampu;
+use App\Services\Pju\FotoPerbaikanService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -42,13 +44,15 @@ class PjuTitikController extends Controller
         ]);
     }
 
-    public function store(PjuTitikRequest $request)
+    public function store(PjuTitikRequest $request, FotoAsetRequest $fotoRequest, FotoPerbaikanService $foto)
     {
         $this->authorize('create lpju');
 
         $titik = new PjuTitik;
         $titik->fill($this->dataTersimpan($request));
         $titik->save();
+
+        $foto->simpanAset($fotoRequest->file('foto', []), 'aset_lampu', $titik->id, null, auth()->id());
 
         return redirect()->route('lpju.index')->with('success', 'Data LPJU berhasil ditambahkan.');
     }

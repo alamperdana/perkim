@@ -3,13 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\PetaWilayah;
+use App\Models\PjuFoto;
 use App\Models\PjuPanel;
 use App\Models\PjuTitik;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PjuPanelTest extends TestCase
@@ -117,6 +120,38 @@ class PjuPanelTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('pju_panel', ['kode_panel' => 'PNL-JBI-0045', 'is_aktif' => true]);
+    }
+
+    public function test_tambah_panel_menyimpan_foto_aset(): void
+    {
+        Storage::fake('local');
+
+        $this->actingAs($this->superAdmin())
+            ->post('/panel', $this->payload([
+                'foto' => [UploadedFile::fake()->image('panel.jpg', 800, 600)],
+            ]))
+            ->assertRedirect('/panel')
+            ->assertSessionHasNoErrors();
+
+        $panel = PjuPanel::where('kode_panel', 'PNL-JBI-0045')->firstOrFail();
+        $foto = PjuFoto::where('panel_id', $panel->id)->firstOrFail();
+
+        $this->assertSame('aset_panel', $foto->kategori_foto);
+        $this->assertNull($foto->titik_id);
+        Storage::disk('local')->assertExists($foto->path);
+    }
+
+    public function test_foto_panel_ditolak_jika_bukan_gambar(): void
+    {
+        Storage::fake('local');
+
+        $this->actingAs($this->superAdmin())
+            ->post('/panel', $this->payload([
+                'foto' => [UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf')],
+            ]))
+            ->assertSessionHasErrors(['foto.0']);
+
+        $this->assertSame(0, PjuFoto::count());
     }
 
     public function test_kode_panel_harus_unik(): void

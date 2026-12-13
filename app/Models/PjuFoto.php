@@ -16,6 +16,8 @@ class PjuFoto extends Model
      */
     protected $fillable = [
         'perbaikan_id',
+        'titik_id',
+        'panel_id',
         'path',
         'kategori_foto',
         'hash_sha256',

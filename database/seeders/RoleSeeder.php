@@ -19,5 +19,6 @@ class RoleSeeder extends Seeder
         Role::create(['name' => 'super admin', 'created_at' => $now, 'updated_at' => $now]);
         Role::create(['name' => 'operator', 'created_at' => $now, 'updated_at' => $now]);
         Role::create(['name' => 'user', 'created_at' => $now, 'updated_at' => $now]);
+        Role::create(['name' => 'teknisi', 'created_at' => $now, 'updated_at' => $now]);
     }
 }

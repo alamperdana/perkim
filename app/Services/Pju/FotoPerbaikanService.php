@@ -52,7 +52,7 @@ class FotoPerbaikanService
     /**
      * Kompres, simpan, dan catat satu foto perbaikan.
      */
-    public function simpan(UploadedFile $berkas, int $perbaikanId, string $kategori, ?int $uploaderId): PjuFoto
+    public function simpan(UploadedFile $berkas, ?int $perbaikanId, string $kategori, ?int $uploaderId, ?int $titikId = null, ?int $panelId = null): PjuFoto
     {
         $isi = file_get_contents($berkas->getRealPath());
 
@@ -75,6 +75,8 @@ class FotoPerbaikanService
         // Foto identik yang sudah pernah diunggah untuk perbaikan yang sama dipakai ulang.
         $ada = PjuFoto::query()
             ->where('perbaikan_id', $perbaikanId)
+            ->where('titik_id', $titikId)
+            ->where('panel_id', $panelId)
             ->where('hash_sha256', $hash)
             ->first();
 
@@ -101,9 +103,11 @@ class FotoPerbaikanService
         Storage::disk(self::DISK)->put($path, $hasil->toString());
 
         try {
-            return DB::transaction(function () use ($perbaikanId, $path, $kategori, $hash, $hasil, $gambar, $uploaderId) {
+            return DB::transaction(function () use ($perbaikanId, $titikId, $panelId, $path, $kategori, $hash, $hasil, $gambar, $uploaderId) {
                 return PjuFoto::create([
                     'perbaikan_id' => $perbaikanId,
+                    'titik_id' => $titikId,
+                    'panel_id' => $panelId,
                     'path' => $path,
                     'kategori_foto' => $kategori,
                     'hash_sha256' => $hash,
@@ -119,6 +123,30 @@ class FotoPerbaikanService
             Storage::disk(self::DISK)->delete($path);
 
             throw $th;
+        }
+    }
+
+    /**
+     * Simpan foto sebelum atau sesudah perbaikan untuk satu riwayat perbaikan.
+     *
+     * @param  UploadedFile[]  $berkas
+     */
+    public function simpanPerbaikan(array $berkas, string $kategori, int $perbaikanId, ?int $uploaderId): void
+    {
+        foreach ($berkas as $file) {
+            $this->simpan($file, $perbaikanId, $kategori, $uploaderId);
+        }
+    }
+
+    /**
+     * Simpan foto aset (tiang atau panel) saat data PJU ditambahkan. Kategori mengikuti jenis aset.
+     *
+     * @param  UploadedFile[]  $berkas
+     */
+    public function simpanAset(array $berkas, string $kategori, ?int $titikId, ?int $panelId, ?int $uploaderId): void
+    {
+        foreach ($berkas as $file) {
+            $this->simpan($file, null, $kategori, $uploaderId, $titikId, $panelId);
         }
     }
 
